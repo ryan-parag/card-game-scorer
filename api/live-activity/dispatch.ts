@@ -1,6 +1,14 @@
 import { hasSecret } from '../_lib/notify.js';
 import { ApiRequest, ApiResponse, header } from '../_lib/http.js';
-import { ApnsEnvironment, ApnsResult, apnsConfigured, closeSessions, sendLiveActivityPush } from '../_lib/apns.js';
+import {
+  ApnsEnvironment,
+  ApnsResult,
+  apnsConfigDiagnostics,
+  apnsConfigured,
+  closeSessions,
+  resetProviderToken,
+  sendLiveActivityPush,
+} from '../_lib/apns.js';
 import { contentStateFor, GameRecord } from '../_lib/liveActivityState.js';
 
 // Keeps games' iOS Live Activities (Lock Screen / Dynamic Island) in sync.
@@ -236,6 +244,13 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       removed: isEnd ? tokens.length : dead.length,
       autoStart: started,
     };
+    // Apple rejected our signing key/IDs: log secret-free checks of the APNs
+    // env vars so the bad one is easy to spot, and re-sign next time.
+    const allFailures = [...failed, ...(started?.failed ?? [])];
+    if (allFailures.some(f => f.includes('InvalidProviderToken'))) {
+      resetProviderToken();
+      console.error('live-activity apns-config', JSON.stringify(apnsConfigDiagnostics()));
+    }
     // Visible in Vercel → Logs (expand the request) for troubleshooting.
     if (tokens.length > 0 || (started && started.candidates > 0)) console.log('live-activity', JSON.stringify(result));
     return res.status(200).json(result);

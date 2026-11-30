@@ -16,8 +16,55 @@ const HOSTS: Record<ApnsEnvironment, string> = {
   sandbox: 'https://api.sandbox.push.apple.com',
 };
 
+// Env values pasted into dashboards often pick up stray whitespace, newlines
+// or wrapping quotes; any of those in the Key ID / Team ID makes Apple reject
+// every request with 403 InvalidProviderToken.
+const readEnv = (name: string) =>
+  (process.env[name] ?? '').trim().replace(/^["']+|["']+$/g, '').trim();
+
+// Accepts the .p8 contents with real newlines, literal "\n"s, or squashed
+// onto one line (as some dashboards do), and rebuilds valid PEM.
+function privateKeyPem(): string {
+  const raw = readEnv('APNS_PRIVATE_KEY').replace(/\\n/g, '\n');
+  const body = raw
+    .replace(/-----BEGIN PRIVATE KEY-----/, '')
+    .replace(/-----END PRIVATE KEY-----/, '')
+    .replace(/\s+/g, '');
+  const lines = body.match(/.{1,64}/g) ?? [];
+  return ['-----BEGIN PRIVATE KEY-----', ...lines, '-----END PRIVATE KEY-----'].join('\n');
+}
+
 export const apnsConfigured = () =>
-  !!(process.env.APNS_KEY_ID && process.env.APNS_TEAM_ID && process.env.APNS_PRIVATE_KEY && process.env.APNS_BUNDLE_ID);
+  !!(readEnv('APNS_KEY_ID') && readEnv('APNS_TEAM_ID') && readEnv('APNS_PRIVATE_KEY') && readEnv('APNS_BUNDLE_ID'));
+
+// Secret-free sanity checks, logged when Apple rejects our provider token.
+export function apnsConfigDiagnostics() {
+  let privateKey = 'ok';
+  try {
+    const key = createPrivateKey(privateKeyPem());
+    const curve = key.asymmetricKeyDetails?.namedCurve;
+    if (key.asymmetricKeyType !== 'ec' || curve !== 'prime256v1') {
+      privateKey = `unexpected key type ${key.asymmetricKeyType} ${curve ?? ''}`.trim();
+    }
+  } catch (error) {
+    privateKey = `does not parse: ${(error as Error).message}`;
+  }
+  const tenChars = (v: string) => /^[A-Z0-9]{10}$/.test(v);
+  return {
+    keyIdLooksValid: tenChars(readEnv('APNS_KEY_ID')),
+    keyIdLength: readEnv('APNS_KEY_ID').length,
+    teamIdLooksValid: tenChars(readEnv('APNS_TEAM_ID')),
+    teamIdLength: readEnv('APNS_TEAM_ID').length,
+    keyIdDiffersFromTeamId: readEnv('APNS_KEY_ID') !== readEnv('APNS_TEAM_ID'),
+    privateKey,
+    bundleId: readEnv('APNS_BUNDLE_ID'),
+  };
+}
+
+/** Drop the cached provider token (e.g. after Apple rejected it). */
+export function resetProviderToken() {
+  cachedJwt = null;
+}
 
 const base64url = (input: Buffer | string) =>
   Buffer.from(input).toString('base64').replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
@@ -26,13 +73,13 @@ const base64url = (input: Buffer | string) =>
 // than every 20 minutes, so reuse one across warm invocations.
 let cachedJwt: { token: string; issuedAt: number } | null = null;
 
-function providerToken(): string {
+export function providerToken(): string {
   const now = Math.floor(Date.now() / 1000);
   if (cachedJwt && now - cachedJwt.issuedAt < 50 * 60) return cachedJwt.token;
 
-  const header = base64url(JSON.stringify({ alg: 'ES256', kid: process.env.APNS_KEY_ID }));
-  const claims = base64url(JSON.stringify({ iss: process.env.APNS_TEAM_ID, iat: now }));
-  const key = createPrivateKey(process.env.APNS_PRIVATE_KEY!.replace(/\\n/g, '\n'));
+  const header = base64url(JSON.stringify({ alg: 'ES256', kid: readEnv('APNS_KEY_ID') }));
+  const claims = base64url(JSON.stringify({ iss: readEnv('APNS_TEAM_ID'), iat: now }));
+  const key = createPrivateKey(privateKeyPem());
   const signature = sign('sha256', Buffer.from(`${header}.${claims}`), { key, dsaEncoding: 'ieee-p1363' });
   const token = `${header}.${claims}.${base64url(signature)}`;
   cachedJwt = { token, issuedAt: now };
@@ -76,7 +123,7 @@ export function sendLiveActivityPush(
         ':method': 'POST',
         ':path': `/3/device/${deviceToken}`,
         authorization: `bearer ${providerToken()}`,
-        'apns-topic': `${process.env.APNS_BUNDLE_ID}.push-type.liveactivity`,
+        'apns-topic': `${readEnv('APNS_BUNDLE_ID')}.push-type.liveactivity`,
         'apns-push-type': 'liveactivity',
         'apns-priority': String(priority),
         'content-type': 'application/json',
