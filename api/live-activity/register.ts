@@ -8,10 +8,11 @@ import { ApiRequest, ApiResponse } from '../_lib/http.js';
 // activity's update token. The Flutter side (and its signed-in Supabase
 // client) isn't running then, so native code posts the token here instead.
 //
-// Auth: the request carries the device's push-to-start token, which only that
-// device knows and which the signed-in app already stored in
-// live_activity_start_tokens. That identifies the account; we then check the
-// account can see the game before saving the update token.
+// Auth: the request carries the device's random device key (stored on the
+// phone; linked to the signed-in account in live_activity_devices by the app)
+// and/or its push-to-start token (live_activity_start_tokens). Only that
+// device knows either. That identifies the account; we then check the account
+// can see the game before saving the update token.
 
 const supabaseUrl = () => process.env.VITE_SUPABASE_URL;
 const serviceKey = () => process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -36,6 +37,23 @@ async function restJson<T>(path: string): Promise<T | null> {
 }
 
 const isHexToken = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{32,400}$/i.test(v);
+const isDeviceKey = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{32,64}$/i.test(v);
+
+async function accountFor(deviceKey: unknown, startToken: unknown): Promise<string | null> {
+  if (isDeviceKey(deviceKey)) {
+    const rows = await restJson<{ user_id: string }[]>(
+      `live_activity_devices?device_key=eq.${deviceKey}&select=user_id`,
+    );
+    if (rows?.[0]?.user_id) return rows[0].user_id;
+  }
+  if (isHexToken(startToken)) {
+    const rows = await restJson<{ user_id: string }[]>(
+      `live_activity_start_tokens?push_token=eq.${startToken}&select=user_id`,
+    );
+    if (rows?.[0]?.user_id) return rows[0].user_id;
+  }
+  return null;
+}
 
 export default async function handler(req: ApiRequest, res: ApiResponse) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
@@ -47,18 +65,23 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   } catch {
     return res.status(400).json({ error: 'Invalid JSON' });
   }
-  const { startToken, token, gameId } = body ?? {};
+  const { deviceKey, startToken, token, gameId } = body ?? {};
   const environment = body?.environment === 'sandbox' ? 'sandbox' : 'production';
-  if (!isHexToken(startToken) || !isHexToken(token) || typeof gameId !== 'string' || gameId.length > 100) {
-    return res.status(400).json({ error: 'Expected startToken, token and gameId' });
+  if (
+    (!isDeviceKey(deviceKey) && !isHexToken(startToken)) ||
+    !isHexToken(token) ||
+    typeof gameId !== 'string' ||
+    gameId.length > 100
+  ) {
+    return res.status(400).json({ error: 'Expected deviceKey (or startToken), token and gameId' });
   }
 
   // Which account does this device belong to?
-  const owners = await restJson<{ user_id: string }[]>(
-    `live_activity_start_tokens?push_token=eq.${startToken}&select=user_id`,
-  );
-  const userId = owners?.[0]?.user_id;
-  if (!userId) return res.status(404).json({ error: 'Unknown device' });
+  const userId = await accountFor(deviceKey, startToken);
+  if (!userId) {
+    console.warn('live-activity register unknown-device', JSON.stringify({ game: gameId, hasDeviceKey: isDeviceKey(deviceKey), hasStartToken: isHexToken(startToken) }));
+    return res.status(404).json({ error: 'Unknown device' });
+  }
 
   // Same visibility rule as the app: league games are members-only.
   const games = await restJson<{ id: string; league_id: string | null }[]>(
