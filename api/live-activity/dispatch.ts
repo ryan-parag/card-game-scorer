@@ -147,6 +147,10 @@ async function autoStart(game: GameRecord, timestamp: number) {
       event: 'start',
       'content-state': contentStateFor(game),
       'attributes-type': 'GameActivityAttributes',
+      // Ask iOS to issue an update token for the activity it starts (required
+      // on iOS 18+; without it the activity can never be updated). The app
+      // posts that token to api/live-activity/register.ts.
+      'input-push-token': 1,
       attributes: { gameId: game.id, gameName, ...(subtitle ? { subtitle } : {}) },
       // A start needs an alert; this is what shows if the Lock Screen is on.
       alert: {
