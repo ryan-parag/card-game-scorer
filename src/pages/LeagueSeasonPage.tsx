@@ -8,6 +8,7 @@ import { rowToGame } from '../lib/supabase';
 import Topbar from '../components/ui/Topbar';
 import { Button } from '../components/ui/button';
 import { Checkbox } from '../components/ui/checkbox';
+import { Input } from '../components/ui/input';
 import { DatePicker } from '../components/ui/date-picker';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { useLeagues, computeSeasonStatus, INDEFINITE_END_DATE, formatSeasonEndDate } from '../hooks/useLeagues';
@@ -98,6 +99,7 @@ export const LeagueSeasonPage = () => {
     : null;
 
   const [editingDates, setEditingDates] = useState(false);
+  const [editName, setEditName] = useState('');
   const [editStart, setEditStart] = useState('');
   const [editEnd, setEditEnd] = useState('');
   const [editNoEndDate, setEditNoEndDate] = useState(false);
@@ -108,6 +110,7 @@ export const LeagueSeasonPage = () => {
 
   const openEditDates = () => {
     if (!season) return;
+    setEditName(season.name);
     setEditStart(season.start_date);
     const isIndefinite = season.end_date === INDEFINITE_END_DATE;
     setEditNoEndDate(isIndefinite);
@@ -119,13 +122,13 @@ export const LeagueSeasonPage = () => {
 
   const handleSaveDates = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!seasonId || !editStart) return;
+    if (!seasonId || !editStart || !editName.trim()) return;
     if (!editNoEndDate && !editEnd) return;
     setSavingDates(true);
     setDateError('');
     const endDate = editNoEndDate ? INDEFINITE_END_DATE : editEnd;
     const scoringSystemId = editScoringSystemId === 'none' ? null : editScoringSystemId;
-    const err = await updateSeason(seasonId, { start_date: editStart, end_date: endDate, scoring_system_id: scoringSystemId });
+    const err = await updateSeason(seasonId, { name: editName.trim(), start_date: editStart, end_date: endDate, scoring_system_id: scoringSystemId });
     setSavingDates(false);
     if (err) { setDateError(err); return; }
     setEditingDates(false);
@@ -713,6 +716,16 @@ export const LeagueSeasonPage = () => {
                       transition={{ duration: 0.15 }}
                       className="mt-3 flex flex-col gap-2"
                     >
+                      <div>
+                        <label className="text-xs text-muted-foreground mb-1 block">Season name</label>
+                        <Input
+                          placeholder="Season name (e.g. Season 1)"
+                          value={editName}
+                          onChange={e => setEditName(e.target.value)}
+                          required
+                          className="!px-3 !py-2 !text-sm"
+                        />
+                      </div>
                       <div className="grid grid-cols-2 gap-2">
                         <div>
                           <label className="text-xs text-muted-foreground mb-1 block">Start date</label>

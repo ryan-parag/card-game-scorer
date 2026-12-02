@@ -13,6 +13,12 @@ export interface ChangelogEntry {
 // ship a user-facing feature or improvement — see CLAUDE.md.
 export const changelogEntries: ChangelogEntry[] = [
   {
+    date: '2026-12-02',
+    title: 'Rename a season',
+    description: "League admins can now change a season's name. Tap Edit on the season page to update it along with the dates and scoring system.",
+    category: 'improvement',
+  },
+  {
     date: '2026-10-28',
     title: 'Pass the live game on to more players',
     description: "Following a game live? Tap Share to bring up the same QR code and link the scorekeeper uses, so you can get the rest of the table watching too. Scorekeepers can now also jump to the live view from the Share live window to see exactly what everyone else sees.",
