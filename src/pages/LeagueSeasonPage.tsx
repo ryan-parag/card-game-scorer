@@ -587,10 +587,10 @@ export const LeagueSeasonPage = () => {
                               >
                                 <HoverShim/>
                                 <div className="flex items-center justify-between w-full">
-                                  <div className={`absolute top-0 left-0 lg:relative lg:top-auto lg:left-auto w-5 h-5 lg:w-8 lg:h-8 inline-flex items-center justify-center lg:rounded-full rounded-none rounded-br-md ${game.status === 'completed' ? 'bg-green-600/10' : 'bg-blue-600/10'}`}>
+                                  <div className={`absolute top-0 left-0 lg:relative lg:top-auto lg:left-auto w-5 h-5 lg:w-8 lg:h-8 shrink-0 inline-flex items-center justify-center lg:rounded-full rounded-none rounded-br-md ${game.status === 'completed' ? 'bg-green-600/10' : 'bg-blue-600/10'}`}>
                                     {game.status === 'completed' ? <Check className="w-4 lg:w-5 h-4 lg:h-5 text-green-600 dark:text-green-400" /> : <CircleDashed className="w-4 lg:w-5 h-4 lg:h-5 text-blue-600 dark:text-blue-400" />}
                                   </div>
-                                  <div className="flex-1 w-full pl-2 lg:pl-3">
+                                  <div className="flex-1 w-full pl-2 lg:pl-3 min-w-0">
                                     <h3 className="font-medium text-foreground truncate w-full">
                                       {game.name}
                                     </h3>
@@ -610,7 +610,7 @@ export const LeagueSeasonPage = () => {
                                       }
                                     </p>
                                   </div>
-                                  <div className="hidden sm:flex -space-x-2">
+                                  <div className="hidden sm:flex -space-x-2 shrink-0">
                                     {game.players.slice(0, 2).map((player, i) => (
                                       <div
                                         key={i}

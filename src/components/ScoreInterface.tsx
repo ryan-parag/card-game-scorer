@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { RotateCcw, Trophy, ChevronRight, CircleDashed, ChevronDown, GripVertical, Plus, ShieldHalf, CalendarDays, Trash2, PencilLine, ClipboardPen, Settings2, Users, ClipboardList } from 'lucide-react';
+import { RotateCcw, Trophy, ChevronRight, Check, CircleDashed, ChevronDown, GripVertical, Plus, ShieldHalf, CalendarDays, Trash2, PencilLine, ClipboardPen, Settings2, Users, ClipboardList } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Game, Player } from '../types/game';
 import { resolveRanking, rankPlayers, getWinners } from '../utils/playerRanking';
@@ -27,6 +27,8 @@ import { Tag } from './ui/tag';
 import { WinProbabilityCard } from './WinProbabilityCard';
 import { SyncStatusBadge } from './ui/SyncStatusBadge';
 import { LiveShareButton } from './LiveShareButton';
+import { useWakeLock } from '../hooks/useWakeLock';
+import { haptic } from '../utils/haptics';
 
 const EditPlayerRow: React.FC<{
   player: Player;
@@ -134,6 +136,8 @@ export const ScoreInterface: React.FC<ScoreInterfaceProps> = ({
   const [selectedLeagueId, setSelectedLeagueId] = useState<string | null>(game.league_id ?? null);
   const [selectedSeasonId, setSelectedSeasonId] = useState<string | null>(game.season_id ?? null);
 
+  useWakeLock(game.status === 'in-progress');
+
   useEffect(() => {
     if (!game.collectProposedScores) {
       setShowingProposed(false);
@@ -169,10 +173,12 @@ export const ScoreInterface: React.FC<ScoreInterfaceProps> = ({
 
   const handleNextPhase = () => {
     if (showingProposed) {
+      haptic('light');
       setShowingProposed(false);
       setFocusedPlayerIndex(0);
       setTimeout(() => focusPlayerInput(0), 50);
     } else if (game.currentRound < game.maxRounds || willAutoExtend) {
+      haptic('medium');
       onNextRound();
       setFocusedPlayerIndex(0);
       if (game.collectProposedScores) {
@@ -182,9 +188,13 @@ export const ScoreInterface: React.FC<ScoreInterfaceProps> = ({
         setTimeout(() => focusPlayerInput(0), 50);
       }
     } else {
+      haptic('success');
       onCompleteGame();
     }
   };
+
+  const isRoundComplete = (roundIndex: number) =>
+    game.players.every(p => p.roundScores[roundIndex] !== undefined);
 
   const handleRoundClick = (roundNumber: number) => {
     if (roundNumber <= game.currentRound - 1) {
@@ -296,7 +306,7 @@ export const ScoreInterface: React.FC<ScoreInterfaceProps> = ({
         <div className="flex flex-wrap items-center gap-2 mb-6">
           <div className="w-auto inline-flex items-center gap-0 overflow-hidden border border-input rounded-xl">
             <Button
-              onClick={onUndo}
+              onClick={() => { haptic('light'); onUndo(); }}
               disabled={!canUndo}
               variant="ghost"
               className="p-3 bg-card transition-all duration-200 disabled:opacity-50 rounded-none border-r border-input"
@@ -414,8 +424,11 @@ export const ScoreInterface: React.FC<ScoreInterfaceProps> = ({
                         >
                           <div className="flex items-center justify-center gap-1">
                             <span>R{i + 1}</span>
-                            {i <= game.currentRound - 1 && i < game.currentRound - 1 && (
-                              <div className="w-1 h-1 bg-muted-foreground rounded-full"></div>
+                            {i <= game.currentRound - 1 && isRoundComplete(i) && (
+                              <Check
+                                className="w-3.5 h-3.5 text-green-600 dark:text-green-400"
+                                aria-label="All scores entered"
+                              />
                             )}
                           </div>
                         </TableHead>
@@ -561,6 +574,7 @@ export const ScoreInterface: React.FC<ScoreInterfaceProps> = ({
                   onClick={() => {
                     const prev = focusedPlayerIndex - 1;
                     if (prev >= 0) {
+                      haptic('light');
                       setFocusedPlayerIndex(prev);
                       focusPlayerInput(prev);
                     }
@@ -579,6 +593,7 @@ export const ScoreInterface: React.FC<ScoreInterfaceProps> = ({
               <FixedActionButton
                 onClick={() => {
                   const next = focusedPlayerIndex + 1;
+                  haptic('light');
                   setFocusedPlayerIndex(next);
                   focusPlayerInput(next);
                 }}
@@ -615,6 +630,7 @@ export const ScoreInterface: React.FC<ScoreInterfaceProps> = ({
               <FixedActionButton
                 onClick={() => {
                   const prev = focusedPlayerIndex - 1;
+                  haptic('light');
                   setFocusedPlayerIndex(prev);
                   focusPlayerBidInput(prev);
                 }}
@@ -628,6 +644,7 @@ export const ScoreInterface: React.FC<ScoreInterfaceProps> = ({
               <FixedActionButton
                 onClick={() => {
                   const next = focusedPlayerIndex + 1;
+                  haptic('light');
                   setFocusedPlayerIndex(next);
                   focusPlayerBidInput(next);
                 }}

@@ -14,6 +14,24 @@ export interface ChangelogEntry {
 export const changelogEntries: ChangelogEntry[] = [
   {
     date: '2026-12-02',
+    title: 'Search your game history',
+    description: 'Find a past game by searching for its name or any player in it, and filter Game History to show only games in progress or completed ones.',
+    category: 'feature',
+  },
+  {
+    date: '2026-12-02',
+    title: 'Easier scorekeeping at the table',
+    description: "Your screen now stays on while a game is in progress, so it won't lock between rounds. Moving between players, starting the next round and finishing a game give a light tap on phones that support it, and each round in the score table gets a green check once everyone's score is in.",
+    category: 'improvement',
+  },
+  {
+    date: '2026-12-02',
+    title: 'Tidier rematch names',
+    description: 'Playing again with the same players now numbers each rematch, like "Hearts (Rematch 2)" and "Hearts (Rematch 3)", instead of adding another "(Rematch)" to the name every time.',
+    category: 'improvement',
+  },
+  {
+    date: '2026-12-02',
     title: 'Rename a season',
     description: "League admins can now change a season's name. Tap Edit on the season page to update it along with the dates and scoring system.",
     category: 'improvement',

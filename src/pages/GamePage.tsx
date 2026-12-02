@@ -20,6 +20,7 @@ import { CloudOff, Loader } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Modal } from '../components/ui/Modal';
 import { useSyncStatus } from '../hooks/useSyncStatus';
+import { rematchName } from '../utils/rematchName';
 
 type PageState = 'loading' | 'not-found' | 'game' | 'summary';
 
@@ -331,7 +332,7 @@ export const GamePage: React.FC = () => {
     
     const newGame: Game = {
       id: newGameId(),
-      name: `${game.name} (Rematch)`,
+      name: rematchName(game.name),
       players: resetPlayers,
       rounds: [],
       currentRound: 1,
