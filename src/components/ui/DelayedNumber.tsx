@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import { useState, useEffect } from 'react'
 import NumberFlow from "@number-flow/react";
 
 const DelayedNumber = ({ 

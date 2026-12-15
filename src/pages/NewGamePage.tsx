@@ -10,6 +10,8 @@ import Topbar from '../components/ui/Topbar';
 import { useFriends } from '../hooks/useFriends';
 import { useLeagues, computeSeasonStatus } from '../hooks/useLeagues';
 import { supabase } from '../lib/supabase';
+import { useGameTemplates } from '../hooks/useGameTemplates';
+import { GameTemplate, playersFromTemplate } from '../utils/gameTemplates';
 
 type Step = 'game-setup' | 'player-setup';
 
@@ -31,6 +33,9 @@ export const NewGamePage = () => {
 
     supabase?.auth.getUser().then(({ data }) => setUserId(data.user?.id));
   }, []);
+
+  const { templates, deleteTemplate } = useGameTemplates(userId);
+  const [selectedTemplate, setSelectedTemplate] = useState<GameTemplate | null>(null);
 
   const { friends } = useFriends(userId);
   const friendProfiles = friends.map(f => f.profile);
@@ -103,6 +108,7 @@ export const NewGamePage = () => {
       collectProposedScores: gameConfig.collectProposedScores || false,
       ranking: gameConfig.ranking ?? 'high-wins',
       targetScore: gameConfig.targetScore,
+      scoringRules: gameConfig.scoringRules,
       avatarStyle,
       gameType: gameConfig.gameType || 'standard',
       status: 'in-progress',
@@ -137,6 +143,10 @@ export const NewGamePage = () => {
           availableLeagues={availableLeagues}
           initialLeagueId={prefill?.leagueId}
           initialSeasonId={prefill?.seasonId}
+          templates={templates}
+          selectedTemplateId={selectedTemplate?.id ?? null}
+          onSelectTemplate={setSelectedTemplate}
+          onDeleteTemplate={(template) => deleteTemplate(template.id)}
         />
       )}
 
@@ -146,7 +156,8 @@ export const NewGamePage = () => {
           onNext={handlePlayerSetup}
           isDark={isDark}
           friends={friendProfiles}
-          initialPlayers={leaguePlayers}
+          initialPlayers={selectedTemplate ? playersFromTemplate(selectedTemplate.config) : leaguePlayers}
+          initialAvatarStyle={selectedTemplate?.config.avatarStyle}
           leagueMembers={gameConfig.league_id ? leagues.find(l => l.id === gameConfig.league_id)?.members : undefined}
         />
       )}

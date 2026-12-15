@@ -1,6 +1,6 @@
 import { Column, Heading, Link, Row, Section, Text } from 'react-email';
 import * as React from 'react';
-import { NotificationLayout, NotificationLinks, Paragraph, SITE_URL, previewLinks } from '../../components/NotificationLayout.js';
+import { NotificationLayout, NotificationLinks, SITE_URL, previewLinks } from '../../components/NotificationLayout.js';
 
 export interface DigestLeague {
   name: string;

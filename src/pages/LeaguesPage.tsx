@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ShieldHalf, Plus, CalendarDays, ChevronRight, Loader, Users } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import { supabase } from '../lib/supabase';
 import { getSettings, saveSettings } from '../utils/storage';
 import Topbar from '../components/ui/Topbar';
@@ -16,11 +16,6 @@ import HoverShim from '../components/ui/HoverShim';
 import { Tag } from '@/components/ui/tag';
 
 function SeasonStatusBadge({ status }: { status: 'upcoming' | 'active' | 'completed' }) {
-  const styles = {
-    upcoming: 'bg-muted text-muted-foreground',
-    active: 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400',
-    completed: 'bg-muted text-muted-foreground',
-  };
   const labels = { upcoming: 'Upcoming', active: 'Active', completed: 'Ended' };
   return (
     <Tag size="sm" color={status === 'active' ? 'success' : status === 'upcoming' ? 'info' : 'secondary'}>

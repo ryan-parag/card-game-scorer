@@ -6,7 +6,7 @@ import { getSettings, saveSettings } from '../utils/storage';
 import Topbar from '../components/ui/Topbar';
 import { Panel } from '../components/ui/Panel';
 import { CircleUserRound } from 'lucide-react';
-import moment from 'moment';
+import { formatDate } from '../utils/formatGameDate';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useFriends } from '@/hooks/useFriends';
@@ -16,7 +16,6 @@ import { EmailNotificationSettings } from '@/components/EmailNotificationSetting
 export const ProfilePage = () => {
   const navigate = useNavigate();
   const [isDark, setIsDark] = useState(false);
-  const [neutral, setNeutral] = useState<NeutralKey>('stone');
   const [user, setUser] = useState<User | null>(null);
 
   useEffect(() => {
@@ -47,8 +46,7 @@ export const ProfilePage = () => {
     if (dark) document.documentElement.classList.add('dark');
     else document.documentElement.classList.remove('dark');
 
-    const savedNeutral = (settings.neutral as NeutralKey) ?? 'stone';
-    setNeutral(savedNeutral);
+    const savedNeutral = (settings.neutral as string) ?? 'stone';
     document.documentElement.setAttribute('data-neutral', savedNeutral);
   }, []);
 
@@ -166,7 +164,7 @@ export const ProfilePage = () => {
                 </div>
                 <div className="flex-1 w-full flex flex-col items-start gap-1">
                   <span className="text-base text-foreground truncate">{user?.email}</span>
-                  <span className="text-muted-foreground text-xs">Joined {moment(user?.created_at).format('ll')}</span>
+                  <span className="text-muted-foreground text-xs">Joined {formatDate(user?.created_at, 'MMM d, yyyy')}</span>
                 </div>
               </div>
               <Button

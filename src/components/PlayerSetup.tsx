@@ -1,13 +1,12 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Plus, X, Users, Play, UserCheck, ChevronDown, GripVertical } from 'lucide-react';
 import { AvatarStyle, Player } from '../types/game';
-import { motion, AnimatePresence, Reorder, useDragControls } from 'framer-motion';
+import { motion, AnimatePresence, Reorder, useDragControls } from 'motion/react';
 import HoverShim from './ui/HoverShim';
 import { PlayerAvatar } from './ui/PlayerAvatar';
 import { generateAvatarSeed } from '../utils/avatar';
 import { Profile } from '../hooks/useFriends';
 import { LeagueMember } from '../hooks/useLeagues';
-import { Button } from './ui/Button';
 import { Panel } from './ui/Panel';
 import { FixedActionBar, FixedActionButton } from './ui/FixedActionBar';
 
@@ -17,6 +16,7 @@ interface PlayerSetupProps {
   isDark: boolean;
   friends?: Profile[];
   initialPlayers?: Player[];
+  initialAvatarStyle?: AvatarStyle;
   leagueMembers?: LeagueMember[];
 }
 
@@ -32,8 +32,6 @@ const AVATAR_STYLE_OPTIONS: { value: AvatarStyle; label: string }[] = [
   { value: 'f1', label: 'Drivers' },
   { value: 'corp', label: 'Business' },
 ];
-
-const PREVIEW_COLOR = '#3B82F6';
 
 const PlayerCard: React.FC<{
   player: Player;
@@ -130,7 +128,7 @@ const PlayerCard: React.FC<{
   );
 };
 
-export const PlayerSetup: React.FC<PlayerSetupProps> = ({ onBack, onNext, isDark: _isDark, friends = [], initialPlayers, leagueMembers }) => {
+export const PlayerSetup: React.FC<PlayerSetupProps> = ({ onBack: _onBack, onNext, isDark: _isDark, friends = [], initialPlayers, initialAvatarStyle, leagueMembers }) => {
   const [players, setPlayers] = useState<Player[]>(() => {
     if (initialPlayers && initialPlayers.length >= 2) return initialPlayers;
     return [
@@ -138,7 +136,7 @@ export const PlayerSetup: React.FC<PlayerSetupProps> = ({ onBack, onNext, isDark
       { id: '2', name: '', color: PLAYER_COLORS[1], avatar: '', totalScore: 0, roundScores: [] },
     ];
   });
-  const [avatarStyle, setAvatarStyle] = useState<AvatarStyle>('abstract');
+  const [avatarStyle, setAvatarStyle] = useState<AvatarStyle>(initialAvatarStyle ?? 'abstract');
   const [friendDropdownOpen, setFriendDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 

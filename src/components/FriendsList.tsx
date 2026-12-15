@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import { Check, CircleUserRound, Loader, MoreHorizontal, Search, UserMinus, UserRound, Users, X } from 'lucide-react';
-import moment from 'moment';
+import { timeAgo } from '../utils/formatGameDate';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -168,7 +168,7 @@ export function FriendsList({ state, emptyAction }: FriendsListProps) {
               {pendingReceived.map(f => {
                 const busy = busyId === f.id;
                 return (
-                  <Row key={f.id} profile={f.profile} subtitle={`Wants to be friends · ${moment(f.created_at).fromNow()}`} highlight>
+                  <Row key={f.id} profile={f.profile} subtitle={`Wants to be friends · ${timeAgo(f.created_at)}`} highlight>
                     <Button
                       size="sm"
                       variant="outline"
@@ -233,7 +233,7 @@ export function FriendsList({ state, emptyAction }: FriendsListProps) {
               {pendingSent.map(f => {
                 const busy = busyId === f.id;
                 return (
-                  <Row key={f.id} profile={f.profile} subtitle={`Requested ${moment(f.created_at).fromNow()}`}>
+                  <Row key={f.id} profile={f.profile} subtitle={`Requested ${timeAgo(f.created_at)}`}>
                     <Button size="xs" variant="ghost" onClick={() => run(f.id, cancelRequest)} disabled={busy} className="text-muted-foreground">
                       {busy ? <Loader className="w-3.5 h-3.5 animate-spin" /> : 'Cancel'}
                     </Button>

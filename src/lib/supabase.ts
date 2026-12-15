@@ -1,5 +1,5 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import { AvatarStyle, Game, GameHistory } from '../types/game';
+import { AvatarStyle, Game } from '../types/game';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -19,9 +19,11 @@ export interface GameRow {
   rounds: Game['rounds'];
   current_round: number;
   max_rounds: number;
+  planned_rounds?: number | null;
   collect_proposed_scores: boolean;
   ranking: Game['ranking'];
   target_score?: number | null;
+  scoring_rules?: Game['scoringRules'] | null;
   avatar_style?: AvatarStyle;
   game_type: 'standard' | 'custom';
   status: 'setup' | 'in-progress' | 'completed';
@@ -47,9 +49,13 @@ export const gameToRow = (game: Game): GameRow => ({
   rounds: game.rounds,
   current_round: game.currentRound,
   max_rounds: game.maxRounds,
+  // Only sent once a game has been auto-extended (see migration 023).
+  ...(game.plannedRounds !== undefined ? { planned_rounds: game.plannedRounds } : {}),
   collect_proposed_scores: game.collectProposedScores,
   ranking: game.ranking,
   target_score: game.targetScore ?? null,
+  // Only sent for games with house rules (see migration 024).
+  ...(game.scoringRules !== undefined ? { scoring_rules: game.scoringRules } : {}),
   avatar_style: game.avatarStyle,
   game_type: game.gameType,
   status: game.status,
@@ -67,9 +73,11 @@ export const rowToGame = (row: GameRow): Game => ({
   rounds: row.rounds,
   currentRound: row.current_round,
   maxRounds: row.max_rounds,
+  plannedRounds: row.planned_rounds ?? undefined,
   collectProposedScores: row.collect_proposed_scores,
   ranking: row.ranking ?? 'high-wins',
   targetScore: row.target_score ?? undefined,
+  scoringRules: row.scoring_rules ?? undefined,
   avatarStyle: row.avatar_style,
   gameType: row.game_type,
   status: row.status,

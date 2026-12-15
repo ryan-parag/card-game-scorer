@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import {
   LineChart,
   Line,
@@ -9,13 +9,15 @@ import {
   Legend,
   ResponsiveContainer,
 } from 'recharts';
-import { Maximize2, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { Player } from '../types/game';
 import { Modal } from './ui/Modal';
 
 interface ScoreProgressChartProps {
   players: Player[];
   isDark?: boolean;
+  isFullscreen?: boolean;
+  setIsFullscreen: (isFullscreen: boolean) => void;
 }
 
 const CustomTooltip = ({
@@ -223,14 +225,14 @@ export const ScoreProgressChart: React.FC<ScoreProgressChartProps> = ({
         />
       </div>
 
-      <Modal open={isFullscreen} onClose={() => setIsFullscreen(!isFullscreen)} bare>
+      <Modal open={isFullscreen} onClose={() => setIsFullscreen(false)} bare>
           <div className="bg-card rounded-2xl shadow-2xl w-full h-full max-w-full max-h-screen flex flex-col">
             <div className="flex items-center justify-between p-6 border-b border-border">
               <h2 className="text-2xl font-bold text-foreground">
                 Score Progression
               </h2>
               <button
-                onClick={() => setIsFullscreen(!isFullscreen)}
+                onClick={() => setIsFullscreen(false)}
                 className="p-2 rounded-lg hover:bg-muted transition-colors"
                 title="Close fullscreen"
               >

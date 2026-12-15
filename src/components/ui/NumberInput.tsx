@@ -15,7 +15,7 @@ export default function NumberInput({ value = 10, min = 1, max = Infinity, onCha
 	const inputRef = React.useRef<HTMLInputElement>(null)
 	const [animated, setAnimated] = React.useState(true)
 	const [showCaret, setShowCaret] = React.useState(true)
-	const handleInput: React.InputEventHandler<HTMLInputElement> = ({ currentTarget: el }) => {
+	const handleInput: React.FormEventHandler<HTMLInputElement> = ({ currentTarget: el }) => {
 		setAnimated(false)
 		let next = value
 		if (el.value === '') {

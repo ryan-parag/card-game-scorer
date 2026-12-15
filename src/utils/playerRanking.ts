@@ -6,6 +6,15 @@ export function resolveRanking(game: Pick<Game, 'ranking'>): GameRanking {
   return game.ranking ?? DEFAULT_GAME_RANKING;
 }
 
+// Reaching the target score ends the game either way: in a high-wins game the
+// first to get there wins, in a low-wins game (e.g. Hearts to 100) it's the
+// point where the lowest score takes it.
+export function playersAtTarget(game: Pick<Game, 'players' | 'targetScore'>): Player[] {
+  const target = game.targetScore;
+  if (target === undefined) return [];
+  return game.players.filter((p) => p.totalScore >= target);
+}
+
 export function sortPlayersByRanking(players: Player[], ranking: GameRanking): Player[] {
   if (ranking === 'low-wins') {
     return [...players].sort((a, b) => a.totalScore - b.totalScore);

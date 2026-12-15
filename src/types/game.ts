@@ -12,11 +12,26 @@ export interface Player {
   proposedScore?: number;
 }
 
+// Optional house rules, mostly for lowest-score-wins games like Hearts.
+export interface ScoringRules {
+  // A player who scores exactly this in a round "shoots the moon": they get 0
+  // and everyone else gets this many points instead.
+  moonScore?: number;
+  // A player whose total lands exactly on the target score drops to this total.
+  exactTargetResetTo?: number;
+}
+
+// Why a player's round score differs from what was entered.
+export type RoundAdjustment = 'shot-moon' | 'moon-penalty' | 'target-reset';
+
+// A finished round that scoring rules changed. Only those rounds are recorded.
 export interface GameRound {
   roundNumber: number;
+  // Scores as entered, before any scoring rules.
   scores: { [playerId: string]: number };
   proposedScores?: { [playerId: string]: number };
   completed: boolean;
+  adjustments?: { [playerId: string]: RoundAdjustment };
 }
 
 export interface Game {
@@ -26,10 +41,14 @@ export interface Game {
   rounds: GameRound[];
   currentRound: number;
   maxRounds: number;
+  // Rounds the game was set up with, recorded the first time a target score
+  // adds an extra round, so a rematch starts with the original count.
+  plannedRounds?: number;
   collectProposedScores: boolean;
 
   ranking: GameRanking;
   targetScore?: number;
+  scoringRules?: ScoringRules;
   avatarStyle?: AvatarStyle;
   gameType: 'standard' | 'custom';
   status: 'setup' | 'in-progress' | 'completed';

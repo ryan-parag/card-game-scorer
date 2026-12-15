@@ -1,6 +1,8 @@
 import HoverShim from './HoverShim';
 import { tv } from 'tailwind-variants';
 
+type TagColor = 'default' | 'error' | 'success' | 'warning' | 'secondary' | 'info';
+
 const tag = tv({
   base: 'h-6 transition transform relative inline-flex items-center overflow-hidden border text-center justify-center',
   variants: {
@@ -29,7 +31,7 @@ const tag = tv({
   }
 });
 
-export const Tag = ({ children, color, title, type, size, leadingIcon, trailingIcon }: { children: React.ReactNode; color?: 'default' | 'error' | 'success' | 'warning'; title?: string; type?: 'default' | 'link'; size?: 'default' | 'sm' | 'lg'; leadingIcon?: React.ReactNode; trailingIcon?: React.ReactNode }) => {
+export const Tag = ({ children, color, title, type, size, leadingIcon, trailingIcon }: { children?: React.ReactNode; color?: TagColor; title?: string; type?: 'default' | 'link'; size?: 'default' | 'sm' | 'lg'; leadingIcon?: React.ReactNode; trailingIcon?: React.ReactNode }) => {
     return(
         <span
             className={tag({ color, type, size })}
@@ -43,7 +45,7 @@ export const Tag = ({ children, color, title, type, size, leadingIcon, trailingI
     )
 }
 
-export const TagLink = ({ href, children, color, title, type, size, leadingIcon, trailingIcon }: { href: string; children: React.ReactNode; color?: 'default' | 'error' | 'success' | 'warning'; title?: string, type?: 'default' | 'link'; size?: 'default' | 'sm' | 'lg'; leadingIcon?: React.ReactNode; trailingIcon?: React.ReactNode }) => {
+export const TagLink = ({ href, children, color, title, type, size, leadingIcon, trailingIcon }: { href: string; children: React.ReactNode; color?: TagColor; title?: string, type?: 'default' | 'link'; size?: 'default' | 'sm' | 'lg'; leadingIcon?: React.ReactNode; trailingIcon?: React.ReactNode }) => {
     return(
         <a href={href} target="_blank"
             className={tag({ color, type, size })}

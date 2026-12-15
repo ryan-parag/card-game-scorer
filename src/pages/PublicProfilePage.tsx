@@ -1,19 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { Heart, Users, CircleUserRound, UserCheck, UserPlus, UserMinus, Clock, Check, ChevronDown, X, Trophy, Medal, Star, Flame, Gamepad2, Percent, Swords } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { motion } from 'motion/react';
 import { supabase } from '../lib/supabase';
 import { Profile } from '../hooks/useFriends';
 import { useFriends } from '../hooks/useFriends';
 import { usePlayerGames } from '../hooks/usePlayerGames';
 import { computeCareerStats } from '../utils/playerCareerStats';
+import { computeAchievements, computePlayerRecords } from '../utils/achievements';
+import { PlayerAchievements, PlayerRecords } from '../components/PlayerAchievements';
 import { computeHeadToHead } from '../utils/headToHead';
 import { computeSeasonStatus } from '../hooks/useLeagues';
 import { getSettings, saveSettings } from '../utils/storage';
 import Topbar from '../components/ui/Topbar';
 import { Button } from '../components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../components/ui/dropdown-menu';
-import moment from 'moment';
+import { formatDate } from '../utils/formatGameDate';
 import DelayedNumber from '@/components/ui/DelayedNumber';
 import { ShareCardButton } from '../components/ShareCardButton';
 
@@ -50,6 +52,7 @@ export const PublicProfilePage = () => {
     if (!userId || !supabase) return;
 
     const fetchProfile = async () => {
+      if (!supabase) return;
       setLoading(true);
 
       const { data, error } = await supabase
@@ -83,6 +86,7 @@ export const PublicProfilePage = () => {
     if (!userId || !supabase) return;
 
     const fetchGameStats = async () => {
+      if (!supabase) return;
       const { data: userGames } = await supabase
         .from('games')
         .select('season_id')
@@ -243,6 +247,14 @@ export const PublicProfilePage = () => {
 
   const [gameStats, setGameStats] = useState({ podiums: 0, perfectGames: 0, longestZeroStreak: 0 });
   const [seasonWins, setSeasonWins] = useState<SeasonWin[]>([]);
+  const playerRecords = useMemo(
+    () => (userId ? computePlayerRecords(playerGames, userId) : []),
+    [playerGames, userId]
+  );
+  const achievements = useMemo(
+    () => (userId ? computeAchievements(playerGames, userId, seasonWins.length) : []),
+    [playerGames, userId, seasonWins.length]
+  );
   const [friendActionBusy, setFriendActionBusy] = useState(false);
   const [friendActionError, setFriendActionError] = useState('');
 
@@ -306,7 +318,7 @@ export const PublicProfilePage = () => {
                 <h1 className="text-2xl font-bold text-foreground">{displayName}</h1>
                 <div className="flex items-center justify-center gap-1 mt-1 text-muted-foreground text-sm">
                   <Clock className="w-3.5 h-3.5" />
-                  <span>Joined {moment((profile as any).created_at).format('MMMM YYYY')}</span>
+                  <span>Joined {formatDate((profile as any).created_at, 'MMMM yyyy')}</span>
                 </div>
               </div>
             </div>
@@ -476,7 +488,7 @@ export const PublicProfilePage = () => {
                     <div className="w-full overflow-hidden">
                       <p className="text-sm font-semibold text-foreground truncate">{win.seasonName}</p>
                       <p className="text-xs text-muted-foreground truncate">{win.leagueName}</p>
-                      <p className="text-[11px] text-muted-foreground/70">{moment(win.endDate).format('MMM YYYY')}</p>
+                      <p className="text-[11px] text-muted-foreground/70">{formatDate(win.endDate, 'MMM yyyy')}</p>
                     </div>
                   </Link>
                 ))}
@@ -537,6 +549,13 @@ export const PublicProfilePage = () => {
                 </div>
               </div>
             </motion.div>
+          )}
+
+          {userId && playerGames.length > 0 && (
+            <>
+              <PlayerRecords records={playerRecords} />
+              <PlayerAchievements achievements={achievements} />
+            </>
           )}
 
           {headToHead && headToHead.gamesPlayed > 0 && (

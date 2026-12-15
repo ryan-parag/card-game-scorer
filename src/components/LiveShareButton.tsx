@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
-import { Check, Copy, Eye, MonitorPlay, Radio, Share2 } from 'lucide-react';
+import { Check, Copy, Eye, MonitorPlay, Radio } from 'lucide-react';
 import { Button } from './ui/button';
 import { Modal } from './ui/Modal';
 import { useGameViewers, liveGameUrl } from '../hooks/useLiveGame';
@@ -26,7 +26,6 @@ export const LiveShareModal = ({
 }) => {
   const [copied, setCopied] = useState(false);
   const url = liveGameUrl(gameId);
-  const canNativeShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
 
   const handleCopy = async () => {
     try {
@@ -35,14 +34,6 @@ export const LiveShareModal = ({
       setTimeout(() => setCopied(false), 2000);
     } catch (error) {
       console.error('Failed to copy live link:', error);
-    }
-  };
-
-  const handleNativeShare = async () => {
-    try {
-      await navigator.share({ title: 'Follow the game live', url });
-    } catch {
-      // Dismissing the share sheet rejects; nothing to do.
     }
   };
 

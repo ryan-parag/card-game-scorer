@@ -1,14 +1,16 @@
 import React, { useState, useEffect } from 'react';
-import { RotateCcw, Trophy, ChevronRight, Check, CircleDashed, ChevronDown, GripVertical, Plus, ShieldHalf, CalendarDays, Trash2, PencilLine, ClipboardPen, Settings2, Users, ClipboardList } from 'lucide-react';
+import { RotateCcw, Trophy, ChevronRight, Check, CircleDashed, ChevronDown, GripVertical, Plus, ShieldHalf, CalendarDays, Trash2, PencilLine, ClipboardPen, Users, BookmarkPlus, ClipboardList } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { Game, Player } from '../types/game';
-import { resolveRanking, rankPlayers, getWinners } from '../utils/playerRanking';
+import { Game, GameRound, Player, ScoringRules } from '../types/game';
+import { applyRoundRules, roundFor, ADJUSTMENT_LABELS, draftFromRules, rulesFromDraft } from '../utils/scoringRules';
+import { ScoringRulesFields } from './ScoringRulesFields';
+import { resolveRanking, rankPlayers, getWinners, playersAtTarget } from '../utils/playerRanking';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Panel } from './ui/Panel';
 import { Modal } from './ui/Modal';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
-import { Reorder, useDragControls } from 'framer-motion'
+import { Reorder, useDragControls } from 'motion/react'
 import { PlayerAvatar } from './ui/PlayerAvatar';
 import NumberFlow from '@number-flow/react';
 import NumberInput from './ui/NumberInput';
@@ -62,6 +64,24 @@ const EditPlayerRow: React.FC<{
   );
 };
 
+const ADJUSTMENT_ICONS = { 'shot-moon': '🌙', 'moon-penalty': '+', 'target-reset': '↺' } as const;
+
+// Marks a score that a scoring rule changed, with what was entered.
+const AdjustmentBadge = ({ round, playerId }: { round: GameRound | undefined; playerId: string }) => {
+  const kind = round?.adjustments?.[playerId];
+  if (!round || !kind) return null;
+  const label = `${ADJUSTMENT_LABELS[kind]} (entered ${round.scores[playerId] ?? 0})`;
+  return (
+    <span
+      title={label}
+      aria-label={label}
+      className="absolute top-0.5 right-0.5 z-10 text-[10px] leading-none px-1 py-0.5 rounded bg-muted text-muted-foreground pointer-events-auto"
+    >
+      {ADJUSTMENT_ICONS[kind]}
+    </span>
+  );
+};
+
 interface ScoreInterfaceProps {
   game: Game;
   onUpdateScore: (playerId: string, roundIndex: number, score: number) => void;
@@ -70,6 +90,8 @@ interface ScoreInterfaceProps {
   onSetCollectProposedScores: (collectProposedScores: boolean) => void;
   onSetRanking: (ranking: Game['ranking']) => void;
   onSetTargetScore: (targetScore: number | undefined) => void;
+  onSetScoringRules: (scoringRules: ScoringRules | undefined) => void;
+  onSaveTemplate?: () => void;
   onNextRound: () => void;
   onCompleteGame: () => void;
   onUndo: () => void;
@@ -100,11 +122,13 @@ export const ScoreInterface: React.FC<ScoreInterfaceProps> = ({
   onSetCollectProposedScores,
   onSetRanking,
   onSetTargetScore,
+  onSetScoringRules,
+  onSaveTemplate,
   onNextRound,
   onCompleteGame,
   onUndo,
   canUndo,
-  onBack,
+  onBack: _onBack,
   onGoToRound,
   onAddPlayer,
   onRemovePlayer,
@@ -127,6 +151,7 @@ export const ScoreInterface: React.FC<ScoreInterfaceProps> = ({
   const [isEditingScoringMethod, setIsEditingScoringMethod] = useState(false);
   const [selectedRanking, setSelectedRanking] = useState<Game['ranking']>(resolveRanking(game));
   const [targetScoreInput, setTargetScoreInput] = useState<string>(game.targetScore?.toString() ?? '');
+  const [rulesDraft, setRulesDraft] = useState(() => draftFromRules(game.scoringRules));
   const [roundsInput, setRoundsInput] = useState(game.maxRounds);
   const [focusedPlayerIndex, setFocusedPlayerIndex] = useState(0);
   const [isEditingLeague, setIsEditingLeague] = useState(false);
@@ -148,6 +173,7 @@ export const ScoreInterface: React.FC<ScoreInterfaceProps> = ({
     if (isEditingScoringMethod) {
       setSelectedRanking(resolveRanking(game));
       setTargetScoreInput(game.targetScore?.toString() ?? '');
+      setRulesDraft(draftFromRules(game.scoringRules));
     }
   }, [isEditingScoringMethod, game]);
 
@@ -206,14 +232,14 @@ export const ScoreInterface: React.FC<ScoreInterfaceProps> = ({
     ? game.players.every(p => p.proposedScore !== undefined && p.proposedScore !== null && p.proposedScore >= 0)
     : game.players.every(p => p.roundScores[game.currentRound - 1] !== undefined);
 
-  const playersOverTarget = game.targetScore && resolveRanking(game) === 'high-wins'
-    ? game.players.filter((p) => p.totalScore >= game.targetScore!)
-    : [];
+  // What the totals will be once this round's scoring rules apply (they're
+  // applied when the round ends), so target checks match what will happen.
+  const scoredGame = applyRoundRules(game, game.currentRound - 1);
+  const playersOverTarget = playersAtTarget(scoredGame);
   const showEndGameBanner = playersOverTarget.length > 0
     && game.status !== 'completed'
     && dismissedTargetRound !== game.currentRound;
   const willAutoExtend = !!game.targetScore
-    && resolveRanking(game) === 'high-wins'
     && playersOverTarget.length === 0
     && game.currentRound === game.maxRounds
     && game.status !== 'completed';
@@ -345,6 +371,12 @@ export const ScoreInterface: React.FC<ScoreInterfaceProps> = ({
                     League
                   </DropdownMenuItem>
                 )}
+                {onSaveTemplate && (
+                  <DropdownMenuItem onClick={onSaveTemplate}>
+                    <BookmarkPlus size={16} />
+                    Save as Template
+                  </DropdownMenuItem>
+                )}
                 {onDeleteGame && (
                   <>
                     <DropdownMenuSeparator />
@@ -369,9 +401,13 @@ export const ScoreInterface: React.FC<ScoreInterfaceProps> = ({
             <div className="flex items-center gap-2 text-sm text-blue-800 dark:text-blue-300">
               <Trophy className="w-4 h-4 shrink-0" />
               <span>
-                {playersOverTarget.length === 1
-                  ? `${playersOverTarget[0].name} reached the target!`
-                  : `${playersOverTarget.length} players have reached the target!`}
+                {resolveRanking(game) === 'high-wins'
+                  ? playersOverTarget.length === 1
+                    ? `${playersOverTarget[0].name} reached the target!`
+                    : `${playersOverTarget.length} players have reached the target!`
+                  : `${playersOverTarget.length === 1
+                    ? `${playersOverTarget[0].name} has`
+                    : `${playersOverTarget.length} players have`} reached ${game.targetScore} points — lowest score wins.`}
               </span>
             </div>
             <div className="flex items-center gap-2 shrink-0">
@@ -521,7 +557,8 @@ export const ScoreInterface: React.FC<ScoreInterfaceProps> = ({
                             }`}
                           >
                             {roundIndex <= game.currentRound - 1 ? (
-                              <div className="h-full flex items-center justify-center gap-1">
+                              <div className="relative h-full flex items-center justify-center gap-1">
+                                <AdjustmentBadge round={roundFor(game, roundIndex)} playerId={player.id} />
                                 <Input
                                   type="tel"
                                   value={player.roundScores[roundIndex] ?? ''}
@@ -546,8 +583,9 @@ export const ScoreInterface: React.FC<ScoreInterfaceProps> = ({
                                 />
                               </div>
                             ) : (
-                              <span className="text-muted-foreground">
+                              <span className="relative text-muted-foreground">
                                 {player.roundScores[roundIndex] || '-'}
+                                <AdjustmentBadge round={roundFor(game, roundIndex)} playerId={player.id} />
                               </span>
                             )}
                           </TableCell>
@@ -677,9 +715,20 @@ export const ScoreInterface: React.FC<ScoreInterfaceProps> = ({
                 <Trophy className="w-6 h-6 text-yellow-500" />
                 Current Standings
               </h3>
-              {game.targetScore && resolveRanking(game) === 'high-wins' && (
+              {(game.targetScore || game.scoringRules?.moonScore !== undefined) && (
                 <span className="text-xs text-muted-foreground">
-                  Race to <span className="font-semibold text-foreground">{game.targetScore}</span> points
+                  {game.targetScore && (
+                    <>
+                      {resolveRanking(game) === 'high-wins' ? 'Race to' : 'Game ends at'}{' '}
+                      <span className="font-semibold text-foreground">{game.targetScore}</span> points
+                    </>
+                  )}
+                  {game.targetScore && game.scoringRules?.exactTargetResetTo !== undefined && (
+                    <> · exactly {game.targetScore} resets to {game.scoringRules.exactTargetResetTo}</>
+                  )}
+                  {game.scoringRules?.moonScore !== undefined && (
+                    <>{game.targetScore ? ' · ' : ''}🌙 Shoot the moon at {game.scoringRules.moonScore}</>
+                  )}
                 </span>
               )}
             </div>
@@ -697,6 +746,17 @@ export const ScoreInterface: React.FC<ScoreInterfaceProps> = ({
                         ) : (
                           <span className="text-muted-foreground">
                             <NumberFlow value={game.targetScore - score} /> to win
+                          </span>
+                        )}
+                      </div>
+                    )}
+                    {game.targetScore && resolveRanking(game) === 'low-wins' && (
+                      <div className="text-xs">
+                        {score >= game.targetScore ? (
+                          <span className="font-medium text-red-600 dark:text-red-400">Reached {game.targetScore}</span>
+                        ) : (
+                          <span className="text-muted-foreground">
+                            <NumberFlow value={game.targetScore - score} /> to go
                           </span>
                         )}
                       </div>
@@ -929,25 +989,38 @@ export const ScoreInterface: React.FC<ScoreInterfaceProps> = ({
                 <div className="text-xs opacity-75 font-normal">Standings favor the fewest points (e.g. golf)</div>
               </Button>
             </div>
-            {selectedRanking === 'high-wins' && (
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2 mt-6">
+              Target Score
+            </p>
+            <p className="text-xs text-muted-foreground mb-2">
+              {selectedRanking === 'high-wins'
+                ? 'Optional — set a score to race to. Standings will show how far each player is from winning.'
+                : 'Optional — set a score that ends the game. Once anyone reaches it, the lowest score wins.'}
+            </p>
+            <Input
+              type="tel"
+              value={targetScoreInput}
+              onChange={(e) => {
+                const value = e.target.value;
+                if (value === '' || /^\d+$/.test(value)) {
+                  setTargetScoreInput(value);
+                }
+              }}
+              placeholder="No target score"
+              className="max-w-[160px]"
+            />
+            {selectedRanking === 'low-wins' && (
               <>
                 <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2 mt-6">
-                  Target Score
+                  Scoring Rules
                 </p>
-                <p className="text-xs text-muted-foreground mb-2">
-                  Optional — set a score to race to. Standings will show how far each player is from winning.
+                <p className="text-xs text-muted-foreground mb-3">
+                  Optional house rules, applied as each round ends. Rounds already played keep their scores.
                 </p>
-                <Input
-                  type="tel"
-                  value={targetScoreInput}
-                  onChange={(e) => {
-                    const value = e.target.value;
-                    if (value === '' || /^\d+$/.test(value)) {
-                      setTargetScoreInput(value);
-                    }
-                  }}
-                  placeholder="No target score"
-                  className="max-w-[160px]"
+                <ScoringRulesFields
+                  draft={rulesDraft}
+                  onChange={setRulesDraft}
+                  targetScore={targetScoreInput.trim() === '' ? undefined : parseInt(targetScoreInput, 10)}
                 />
               </>
             )}
@@ -958,11 +1031,13 @@ export const ScoreInterface: React.FC<ScoreInterfaceProps> = ({
               <Button
                 onClick={() => {
                   onSetRanking(selectedRanking);
-                  onSetTargetScore(
-                    selectedRanking === 'high-wins' && targetScoreInput.trim() !== ''
-                      ? Math.max(1, parseInt(targetScoreInput, 10))
-                      : undefined
-                  );
+                  const nextTarget = targetScoreInput.trim() !== ''
+                    ? Math.max(1, parseInt(targetScoreInput, 10))
+                    : undefined;
+                  onSetTargetScore(nextTarget);
+                  onSetScoringRules(selectedRanking === 'low-wins'
+                    ? rulesFromDraft(rulesDraft, nextTarget !== undefined)
+                    : undefined);
                   setIsEditingScoringMethod(false);
                 }}
               >

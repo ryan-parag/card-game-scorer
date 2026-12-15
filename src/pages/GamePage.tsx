@@ -9,7 +9,7 @@ import { useProfileLookup } from '../hooks/useProfileIds';
 import { ClaimPlayerModal } from '../components/ClaimPlayerModal';
 import { savePendingClaim, readPendingClaim, clearPendingClaim } from '../utils/claims';
 import { useScoringSystem, ScoringSystem } from '../hooks/useScoringSystem';
-import { useLeagues } from '../hooks/useLeagues';
+import { useLeagues, computeSeasonStatus } from '../hooks/useLeagues';
 import type { LeagueMember } from '../hooks/useLeagues';
 import { supabase, rowToGame } from '../lib/supabase';
 import { computeSeasonStandings, standingsKeyForPlayer, SeasonRankChange } from '../utils/seasonStandings';
@@ -21,6 +21,8 @@ import { Button } from '@/components/ui/button';
 import { Modal } from '../components/ui/Modal';
 import { useSyncStatus } from '../hooks/useSyncStatus';
 import { rematchName } from '../utils/rematchName';
+import { useGameTemplates } from '../hooks/useGameTemplates';
+import { SaveTemplateModal } from '../components/SaveTemplateModal';
 
 type PageState = 'loading' | 'not-found' | 'game' | 'summary';
 
@@ -53,6 +55,7 @@ export const GamePage: React.FC = () => {
     setCollectProposedScores,
     setRanking,
     setTargetScore,
+    setScoringRules,
     setLeague,
     nextRound,
     completeGame,
@@ -61,6 +64,8 @@ export const GamePage: React.FC = () => {
   } = useGame();
 
   const [scoreKeeperName, setScoreKeeperName] = useState<string | null>(null);
+  const { saveTemplate } = useGameTemplates(userId);
+  const [isSavingTemplate, setIsSavingTemplate] = useState(false);
 
   useEffect(() => {
     setScoreKeeper(userId ?? null);
@@ -323,6 +328,20 @@ export const GamePage: React.FC = () => {
     setIsRestarting(true);
     setRestartError(null);
 
+    // A season that has since ended can't take new games; keep the league.
+    let seasonId = game.season_id ?? null;
+    if (seasonId && supabase) {
+      const { data, error } = await supabase
+        .from('league_seasons')
+        .select('start_date, end_date')
+        .eq('id', seasonId)
+        .maybeSingle();
+      // If the lookup fails (e.g. offline), keep the season rather than guess.
+      if (!error && (!data || computeSeasonStatus(data.start_date, data.end_date) !== 'active')) {
+        seasonId = null;
+      }
+    }
+
     const resetPlayers: Player[] = game.players.map(player => ({
       ...player,
       totalScore: 0,
@@ -336,14 +355,15 @@ export const GamePage: React.FC = () => {
       players: resetPlayers,
       rounds: [],
       currentRound: 1,
-      maxRounds: game.maxRounds,
+      maxRounds: game.plannedRounds ?? game.maxRounds,
       collectProposedScores: game.collectProposedScores,
       ranking: game.ranking ?? 'high-wins',
       targetScore: game.targetScore,
+      scoringRules: game.scoringRules,
       gameType: game.gameType,
       status: 'in-progress',
       league_id: game.league_id ?? null,
-      season_id: game.season_id ?? null,
+      season_id: seasonId,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString()
     };
@@ -443,6 +463,8 @@ export const GamePage: React.FC = () => {
             onSetCollectProposedScores={setCollectProposedScores}
             onSetRanking={setRanking}
             onSetTargetScore={setTargetScore}
+            onSetScoringRules={setScoringRules}
+            onSaveTemplate={() => setIsSavingTemplate(true)}
             onNextRound={nextRound}
             onCompleteGame={handleCompleteGame}
             onUndo={undo}
@@ -517,6 +539,7 @@ export const GamePage: React.FC = () => {
             restartError={restartError}
             onDeleteGame={canDeleteGame ? handleDeleteGame : undefined}
             onEditGame={canEditGame ? handleEditGame : undefined}
+            onSaveTemplate={() => setIsSavingTemplate(true)}
             isDark={isDark}
             profileIds={profileIds}
             claimablePlayerIds={claimablePlayerIds}
@@ -538,6 +561,15 @@ export const GamePage: React.FC = () => {
             />
           )}
         </>
+      )}
+
+      {game && (
+        <SaveTemplateModal
+          open={isSavingTemplate}
+          onClose={() => setIsSavingTemplate(false)}
+          game={game}
+          onSave={saveTemplate}
+        />
       )}
     </div>
   );

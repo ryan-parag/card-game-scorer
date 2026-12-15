@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import { ChevronDown, Sparkles, X, ZoomIn } from 'lucide-react';
-import moment from 'moment';
+import { formatDate } from '../utils/formatGameDate';
 import { getSettings, saveSettings } from '../utils/storage';
 import { Tag } from '../components/ui/tag';
 import Topbar from '../components/ui/Topbar';
@@ -34,7 +34,7 @@ function getScreenshotUrl(filename?: string): string | undefined {
 
 const changelogGroups: { month: string; entries: typeof changelogEntries }[] = [];
 changelogEntries.forEach((entry) => {
-  const month = moment(entry.date).format('MMMM YYYY');
+  const month = formatDate(entry.date, 'MMMM yyyy');
   const lastGroup = changelogGroups[changelogGroups.length - 1];
   if (lastGroup && lastGroup.month === month) {
     lastGroup.entries.push(entry);
@@ -155,7 +155,7 @@ export const ChangelogPage: React.FC = () => {
                                   </button>
                                 )}
                                 <div className="w-full shrink-0 text-xs text-muted-foreground">
-                                  {moment(entry.date).format('MMM D')}
+                                  {formatDate(entry.date, 'MMM d')}
                                 </div>
                                 <div className="flex-1 min-w-0">
                                   <div className="flex items-center gap-2 flex-wrap mb-1">

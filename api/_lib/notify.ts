@@ -14,6 +14,7 @@ import {
 } from './email-templates.generated.js';
 import { rest, restWrite, countRows, signMessage, verifyMessage, siteUrl } from './share.js';
 import { loadProfiles, loadSeasonStandings, profileName } from './cardData.js';
+import { computeSeasonAwards } from '../../src/utils/seasonAwards.js';
 
 export type NotificationType =
   | 'friend_request' | 'friend_accepted' | 'league_added'
@@ -181,6 +182,9 @@ async function buildEmail(n: NotificationRow, links: { unsubscribeUrl: string; s
           champions,
           standings: standings.slice(0, 5).map(s => ({ rank: s.rank, name: s.displayName, score: s.totalScore })),
           gamesPlayed: loaded.gamesPlayed,
+          awards: computeSeasonAwards(loaded.games, loaded.members).map(a => ({
+            emoji: a.emoji, title: a.title, winners: joinNames(a.winners), detail: a.detail,
+          })),
           seasonUrl: `${site}/leagues/${season.league_id}/seasons/${season.id}`,
           ...links,
         }),

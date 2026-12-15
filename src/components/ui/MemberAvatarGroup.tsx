@@ -1,6 +1,6 @@
 import { CircleUserRound } from 'lucide-react';
 import { LeagueMember } from '../../hooks/useLeagues';
-import { motion } from 'framer-motion';
+import { motion } from 'motion/react';
 
 interface MemberAvatarGroupProps {
   members: LeagueMember[];

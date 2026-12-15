@@ -69,10 +69,12 @@ describe('computeWinProbabilities', () => {
     expect(probFor(results, 'b')).toBeGreaterThan(probFor(results, 'a'));
   });
 
-  it('ignores league history for players with no entry in it', () => {
+  it('gives players with no league history the pooled average, not zero', () => {
     const game = makeGame([makePlayer('a', 'A'), makePlayer('b', 'B')]);
     const leagueHistory = { a: [40, 42, 38, 45] };
     const results = computeWinProbabilities(game, leagueHistory);
-    expect(probFor(results, 'a')).toBeGreaterThan(probFor(results, 'b'));
+    // B falls back to the pool, which here is A's history, so odds are about even.
+    expect(probFor(results, 'b')).toBeGreaterThan(0.35);
+    expect(Math.abs(probFor(results, 'a') - probFor(results, 'b'))).toBeLessThan(0.15);
   });
 });

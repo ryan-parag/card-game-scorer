@@ -1,4 +1,4 @@
-import { motion, type Transition } from 'framer-motion';
+import { motion, type Transition } from 'motion/react';
 import { type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 

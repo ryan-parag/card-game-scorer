@@ -1,4 +1,4 @@
-import { motion } from 'framer-motion';
+import { motion } from 'motion/react';
 import { Sun, Moon } from 'lucide-react';
 import HoverShim from './HoverShim';
 

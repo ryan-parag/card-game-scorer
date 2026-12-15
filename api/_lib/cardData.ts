@@ -109,6 +109,7 @@ export interface SeasonStandings {
   status: 'upcoming' | 'active' | 'completed';
   members: LeagueMember[];
   gamesPlayed: number;
+  games: Game[];
   standings: ReturnType<typeof computeSeasonStandings>;
 }
 
@@ -134,6 +135,7 @@ export async function loadSeasonStandings(seasonId: string): Promise<SeasonStand
     status: seasonStatus(season.start_date, season.end_date),
     members,
     gamesPlayed: games.length,
+    games,
     standings: computeSeasonStandings(games, members, systems?.[0] ?? null),
   };
 }

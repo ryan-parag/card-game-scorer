@@ -5,7 +5,7 @@ import {
   Search, Loader, ChevronRight, Crown, UserMinus, Trash2, LogOut, SlidersHorizontal,
   Trophy, Medal, Flame, TrendingUp, Swords
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import { supabase } from '../lib/supabase';
 import { getSettings, saveSettings } from '../utils/storage';
 import Topbar from '../components/ui/Topbar';
@@ -30,7 +30,7 @@ import type { StandingsMode } from '../utils/seasonStandings';
 import { computeLeagueStats, computeSeasonChampions } from '../utils/leagueStats';
 import type { ScoringSystem } from '../hooks/useScoringSystem';
 import { Tooltip, TooltipProvider } from '../components/ui/tooltip';
-import moment from 'moment';
+import { formatDate } from '../utils/formatGameDate';
 import HoverShim from '@/components/ui/HoverShim';
 import DelayedNumber from '@/components/ui/DelayedNumber';
 import { Tag } from '@/components/ui/tag';
@@ -57,20 +57,6 @@ function RankBadge({ rank }: { rank: number }) {
   return (
     <span className="flex items-center justify-center w-7 h-7 text-sm font-semibold tabular-nums text-muted-foreground">
       {rank}
-    </span>
-  );
-}
-
-function SeasonStatusBadge({ status }: { status: 'upcoming' | 'active' | 'completed' }) {
-  const styles = {
-    upcoming: 'bg-muted text-muted-foreground',
-    active: 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400',
-    completed: 'bg-muted text-muted-foreground',
-  };
-  const labels = { upcoming: 'Upcoming', active: 'Active', completed: 'Ended' };
-  return (
-    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${styles[status]}`}>
-      {labels[status]}
     </span>
   );
 }
@@ -135,7 +121,6 @@ export const LeagueDetailPage = () => {
   };
   const isAdmin = league?.members.some(m => m.user_id === currentUserId && m.role === 'admin') ?? false;
   const isMember = league?.members.some(m => m.user_id === currentUserId) ?? false;
-  const myMembership = league?.members.find(m => m.user_id === currentUserId);
 
   const [showAddMember, setShowAddMember] = useState(false);
   const [memberQuery, setMemberQuery] = useState('');
@@ -882,11 +867,6 @@ function SeasonRow({
 }) {
   const navigate = useNavigate();
   const [winner, setWinner] = useState<{ color: string; avatar: string; profileAvatarUrl: string | null; displayName: string } | null>(null);
-  const statusStyles = {
-    upcoming: 'bg-muted text-muted-foreground',
-    active: 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400',
-    completed: 'bg-muted text-muted-foreground',
-  };
   const statusLabels = { upcoming: 'Upcoming', active: 'Active', completed: 'Ended' };
 
   useEffect(() => {
@@ -975,7 +955,7 @@ function SeasonRow({
           </Tag>
         </div>
         <p className="text-xs text-muted-foreground">
-          {moment(season.start_date).format('MMM D, YYYY')} – {formatSeasonEndDate(season.end_date) === 'No end date' ? 'No end date' : moment(season.end_date).format('MMM D, YYYY')}
+          {formatDate(season.start_date, 'MMM d, yyyy')} – {formatSeasonEndDate(season.end_date) === 'No end date' ? 'No end date' : formatDate(season.end_date, 'MMM d, yyyy')}
         </p>
       </div>
       <div className="flex items-center gap-1 flex-shrink-0">

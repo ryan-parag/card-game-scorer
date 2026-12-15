@@ -8,13 +8,14 @@ export interface SeasonEndedEmailProps extends NotificationLinks {
   champions: string[];
   standings: { rank: number; name: string; score: number }[];
   gamesPlayed: number;
+  awards?: { emoji: string; title: string; winners: string; detail: string }[];
   seasonUrl: string;
 }
 
 const joinNames = (names: string[]) =>
   names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} & ${names[names.length - 1]}`;
 
-export const SeasonEndedEmail = ({ leagueName, seasonName, champions, standings, gamesPlayed, seasonUrl, ...links }: SeasonEndedEmailProps) => {
+export const SeasonEndedEmail = ({ leagueName, seasonName, champions, standings, gamesPlayed, awards = [], seasonUrl, ...links }: SeasonEndedEmailProps) => {
   const heading = champions.length === 0
     ? `${seasonName} has ended`
     : champions.length > 1
@@ -49,6 +50,25 @@ export const SeasonEndedEmail = ({ leagueName, seasonName, champions, standings,
           ))}
         </Section>
       )}
+      {awards.length > 0 && (
+        <>
+          <Text className="text-stone-900 text-base font-semibold mt-6 mb-2">Season awards</Text>
+          <Section className="rounded-xl border border-solid border-stone-200 px-4 py-2">
+            {awards.map(award => (
+              <Row key={award.title}>
+                <Column className="w-8 align-top">
+                  <Text className="text-lg my-1">{award.emoji}</Text>
+                </Column>
+                <Column>
+                  <Text className="text-stone-500 text-xs mt-1 mb-0">{award.title}</Text>
+                  <Text className="text-stone-900 text-sm font-medium my-0">{award.winners}</Text>
+                  <Text className="text-stone-600 text-xs mt-0 mb-1">{award.detail}</Text>
+                </Column>
+              </Row>
+            ))}
+          </Section>
+        </>
+      )}
     </NotificationLayout>
   );
 };
@@ -63,6 +83,12 @@ SeasonEndedEmail.PreviewProps = {
     { rank: 3, name: 'Sam', score: 832 },
   ],
   gamesPlayed: 14,
+  awards: [
+    { emoji: '🥇', title: 'Most Wins', winners: 'Amanda', detail: '6 wins' },
+    { emoji: '🔥', title: 'Hot Streak', winners: 'Ryan', detail: '4 wins in a row' },
+    { emoji: '😬', title: 'Nail-Biter', winners: 'Sam', detail: 'Won Hearts by 1 point' },
+    { emoji: '🥄', title: 'Wooden Spoon', winners: 'Jordan', detail: '5 last-place finishes' },
+  ],
   seasonUrl: `${SITE_URL}/leagues/example/seasons/example`,
   ...previewLinks,
 } satisfies SeasonEndedEmailProps;

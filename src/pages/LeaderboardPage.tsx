@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { motion } from 'motion/react';
 import { Trophy, Loader, Medal } from 'lucide-react';
-import moment from 'moment';
+import { timeAgo } from '../utils/formatGameDate';
 import { Game } from '../types/game';
 import { getGames, getSettings, saveSettings } from '../utils/storage';
 import {
@@ -265,7 +265,7 @@ export const LeaderboardPage: React.FC = () => {
                             {entry.gameName}
                           </Tag>
                         </Link>
-                        {' \u2022 '}{moment(entry.playedAt).fromNow()}
+                        {' \u2022 '}{timeAgo(entry.playedAt)}
                       </div>
                     </div>
 

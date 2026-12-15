@@ -10,7 +10,7 @@ import {
   ResponsiveContainer,
 } from 'recharts';
 import { X, Maximize2 } from 'lucide-react';
-import moment from 'moment';
+import { formatDate } from '../utils/formatGameDate';
 import { Game } from '../types/game';
 import { LeagueMember } from '../hooks/useLeagues';
 import { ScoringSystem } from '../hooks/useScoringSystem';
@@ -64,7 +64,7 @@ function buildChartData(
   const players = Array.from(registry.entries()).map(([key, meta]) => ({ key, ...meta }));
 
   const startPoint: Record<string, number | string> = {
-    label: moment(seasonStartDate).format('MMM D'),
+    label: formatDate(seasonStartDate, 'MMM d'),
     gameName: 'Season start',
   };
   players.forEach(p => { startPoint[p.key] = 0; });
@@ -94,7 +94,7 @@ function buildChartData(
     });
 
     const point: Record<string, number | string> = {
-      label: moment(game.updatedAt).format('MMM D'),
+      label: formatDate(game.updatedAt, 'MMM d'),
       gameName: game.name,
     };
     players.forEach(p => { point[p.key] = runningTotals[p.key] ?? 0; });
@@ -140,11 +140,12 @@ interface ChartContentProps {
   players: Array<{ key: string } & PlayerMeta>;
   chartData: Array<Record<string, number | string>>;
   hoveredKey: string | null;
+  onHoverKey: (key: string | null) => void;
   isDark: boolean;
   height?: number;
 }
 
-const ChartContent: React.FC<ChartContentProps> = ({ players, chartData, hoveredKey, isDark, height = 280 }) => {
+const ChartContent: React.FC<ChartContentProps> = ({ players, chartData, hoveredKey, onHoverKey, isDark, height = 280 }) => {
   const grid = isDark ? '#292524' : '#f5f5f5';
   const textColor = isDark ? '#d6d3d1' : '#292524';
 
@@ -159,7 +160,12 @@ const ChartContent: React.FC<ChartContentProps> = ({ players, chartData, hovered
           label={{ value: 'Score', angle: -90, position: 'insideLeft', style: { fontSize: '0.75rem', fill: textColor } }}
         />
         <Tooltip content={<CustomTooltip isDark={isDark} />} cursor={{ stroke: textColor, strokeOpacity: 0.1 }} />
-        <Legend wrapperStyle={{ paddingTop: '1rem', color: textColor, fontSize: '0.75rem' }} iconType="line" />
+        <Legend
+          wrapperStyle={{ paddingTop: '1rem', color: textColor, fontSize: '0.75rem' }}
+          iconType="line"
+          onMouseEnter={(entry) => onHoverKey(typeof entry.dataKey === 'string' ? entry.dataKey : null)}
+          onMouseLeave={() => onHoverKey(null)}
+        />
         {players.map(p => {
           const active = hoveredKey === null || hoveredKey === p.key;
           return (
@@ -212,11 +218,6 @@ export const SeasonProgressChart: React.FC<SeasonProgressChartProps> = ({
     );
   }
 
-  const handleLegendMouseEnter = (e: { dataKey?: string }) => {
-    if (e.dataKey) setHoveredKey(e.dataKey);
-  };
-  const handleLegendMouseLeave = () => setHoveredKey(null);
-
   const tabs = activeSystem ? (
     <div className="flex items-center gap-1 bg-muted rounded-lg p-0.5 text-xs shadow-inner border border-black/5 dark:border-white/5">
       {([
@@ -252,6 +253,7 @@ export const SeasonProgressChart: React.FC<SeasonProgressChartProps> = ({
           players={players}
           chartData={chartData}
           hoveredKey={hoveredKey}
+          onHoverKey={setHoveredKey}
           isDark={isDark}
           height={280}
         />
@@ -283,6 +285,7 @@ export const SeasonProgressChart: React.FC<SeasonProgressChartProps> = ({
                 players={players}
                 chartData={chartData}
                 hoveredKey={hoveredKey}
+          onHoverKey={setHoveredKey}
                 isDark={isDark}
                 height={Math.max(400, window.innerHeight - 200)}
               />

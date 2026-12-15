@@ -16,12 +16,12 @@ function stdDev(values: number[], fallbackMean: number): number {
 }
 
 // Box-Muller transform for a normally-distributed sample.
-function sampleNormal(mu: number, sigma: number): number {
+function sampleNormal(mu: number, sigma: number, random: () => number): number {
   if (sigma <= 0) return mu;
   let u = 0;
   let v = 0;
-  while (u === 0) u = Math.random();
-  while (v === 0) v = Math.random();
+  while (u === 0) u = random();
+  while (v === 0) v = random();
   const z = Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
   return mu + z * sigma;
 }
@@ -51,9 +51,13 @@ export interface WinProbabilityResult {
 // shrinking prior — worth up to 3 "virtual rounds" of evidence — so it
 // carries real weight before Round 1 and fades out as actual in-game rounds
 // accumulate and dominate the average.
+//
+// random can be a seeded generator (see seededRandom) when the same position
+// should always show the same odds, e.g. replaying a finished game.
 export function computeWinProbabilities(
   game: Game,
-  leagueHistory?: Record<string, number[]>
+  leagueHistory?: Record<string, number[]>,
+  random: () => number = Math.random
 ): WinProbabilityResult[] {
   const { players } = game;
   if (players.length === 0) return [];
@@ -110,10 +114,10 @@ export function computeWinProbabilities(
     for (let round = 0; round < remainingRounds && !reachedTarget; round++) {
       for (let i = 0; i < players.length; i++) {
         const stats = playerStats[i];
-        const drawn = sampleNormal(stats.mean, stats.stdDev);
+        const drawn = sampleNormal(stats.mean, stats.stdDev, random);
         totals[i] += Math.max(0, Math.round(drawn));
       }
-      if (game.targetScore && ranking === 'high-wins') {
+      if (game.targetScore) {
         reachedTarget = totals.some((t) => t >= game.targetScore!);
       }
     }
@@ -129,6 +133,18 @@ export function computeWinProbabilities(
     playerId: p.id,
     probability: wins[i] / TRIALS,
   }));
+}
+
+// Deterministic pseudo-random numbers in [0, 1) from a string seed (mulberry32).
+export function seededRandom(seed: string): () => number {
+  let state = 0;
+  for (let i = 0; i < seed.length; i++) state = Math.imul(state ^ seed.charCodeAt(i), 2654435761);
+  return () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
 }
 
 export function getCompletedRoundCount(players: Player[]): number {

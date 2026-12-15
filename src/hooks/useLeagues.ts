@@ -145,6 +145,7 @@ export const useLeagues = (currentUserId: string | undefined) => {
 
       setDiscoverableLeagues(mapped);
     } catch {
+      // Discovery is optional; leave the list as it was.
     } finally {
       setDiscoverLoading(false);
     }

@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Check, Search, UserCheck, UserPlus, Clock, Users } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import { supabase } from '../lib/supabase';
 import { FriendsState, Profile, profileName, useFriends } from '../hooks/useFriends';
 import { FriendAvatar, FriendsList } from '../components/FriendsList';

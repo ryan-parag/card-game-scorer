@@ -34,7 +34,7 @@ export const ThemeToggleDoc: React.FC = () => {
 };
 
 export const NeutralSelectorDoc: React.FC = () => {
-  const [neutral, setNeutral] = useState<NeutralKey>(getSettings().neutral || 'stone');
+  const [neutral, setNeutral] = useState<NeutralKey>((getSettings().neutral as NeutralKey) || 'stone');
   const handleChange = (key: NeutralKey) => {
     setNeutral(key);
     document.documentElement.setAttribute('data-neutral', key);

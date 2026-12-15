@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { motion } from 'motion/react';
 import NumberFlow from '@number-flow/react';
 import { CheckCircle2, Loader, QrCode, Radio, Trophy, WifiOff } from 'lucide-react';
 import { supabase } from '../lib/supabase';
@@ -136,7 +136,9 @@ export const LiveGamePage = () => {
               {isCompleted
                 ? `${game.maxRounds} rounds played`
                 : `Round ${game.currentRound} of ${game.maxRounds}`}
-              {game.targetScore !== undefined && ` · First to ${game.targetScore}`}
+              {game.targetScore !== undefined && (resolveRanking(game) === 'high-wins'
+                ? ` · First to ${game.targetScore}`
+                : ` · Ends at ${game.targetScore}`)}
             </p>
           </div>
 

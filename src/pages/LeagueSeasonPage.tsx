@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { CalendarDays, Trophy, Medal, Loader, ShieldHalf, Gamepad2, Pencil, FlagOff, ClipboardCheck, BadgePlus, Check, CircleDashed, Flame, Swords, Scale, Crown, Info } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { CalendarDays, Trophy, Medal, Loader, ShieldHalf, Gamepad2, Pencil, FlagOff, ClipboardCheck, BadgePlus, Check, CircleDashed, Swords, Scale, Crown, Info } from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
 import { supabase } from '../lib/supabase';
 import { getSettings, saveSettings } from '../utils/storage';
 import { rowToGame } from '../lib/supabase';
@@ -15,8 +15,9 @@ import { useLeagues, computeSeasonStatus, INDEFINITE_END_DATE, formatSeasonEndDa
 import { useScoringSystem } from '../hooks/useScoringSystem';
 import { PlayerAvatar } from '../components/ui/PlayerAvatar';
 import { Game } from '../types/game';
-import moment from 'moment';
-import { formatGameDate } from '../utils/formatGameDate';
+import { formatGameDate, formatDate, timeAgo } from '../utils/formatGameDate';
+import { computeSeasonAwards } from '../utils/seasonAwards';
+import { SeasonAwards } from '../components/SeasonAwards';
 import { PageHero } from '../components/ui/PageHero';
 import { ShareCardButton } from '../components/ShareCardButton';
 import { Panel } from '../components/ui/Panel';
@@ -146,6 +147,7 @@ export const LeagueSeasonPage = () => {
     if (!supabase || !seasonId || !league) return;
 
     const fetchGames = async () => {
+      if (!supabase) return;
       setGamesLoading(true);
       const { data } = await supabase
         .from('games')
@@ -192,16 +194,11 @@ export const LeagueSeasonPage = () => {
   }
 
   const status = computeSeasonStatus(season.start_date, season.end_date);
-  const statusStyles = {
-    upcoming: 'bg-muted text-muted-foreground',
-    active: 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400',
-    completed: 'bg-muted text-muted-foreground',
-  };
   const statusLabels = { upcoming: 'Upcoming', active: 'Active', completed: 'Ended' };
   const completedGames = games.filter(g => g.status === 'completed');
+  const awards = status === 'completed' ? computeSeasonAwards(completedGames, league.members) : [];
 
   // Season at a glance
-  const inProgressGames = games.filter(g => g.status === 'in-progress');
   const totalRounds = completedGames.reduce((sum, g) => sum + g.maxRounds, 0);
   const avgPlayers = completedGames.length > 0
     ? completedGames.reduce((sum, g) => sum + g.players.length, 0) / completedGames.length
@@ -221,30 +218,6 @@ export const LeagueSeasonPage = () => {
     ? [...gameSpotlights].filter(s => s.gap > 0).sort((a, b) => b.gap - a.gap)[0]
     : null;
   const closestGame = gameSpotlights.length > 0 ? [...gameSpotlights].sort((a, b) => a.gap - b.gap)[0] : null;
-
-  // Spotlight: current win streak
-  const completedSorted = [...completedGames].sort(
-    (a, b) => new Date(a.updatedAt).getTime() - new Date(b.updatedAt).getTime()
-  );
-  const winStreaks: Record<string, number> = {};
-  for (const game of completedSorted) {
-    const sorted = [...game.players].sort((a, b) =>
-      game.ranking === 'low-wins' ? a.totalScore - b.totalScore : b.totalScore - a.totalScore
-    );
-    const topScore = sorted[0].totalScore;
-    const winnerKeys = new Set(
-      sorted
-        .filter(p => p.totalScore === topScore)
-        .map(p => league.members.find(m => m.user_id === p.id)?.user_id ?? p.name)
-    );
-    for (const player of game.players) {
-      const pKey = league.members.find(m => m.user_id === player.id)?.user_id ?? player.name;
-      winStreaks[pKey] = winnerKeys.has(pKey) ? (winStreaks[pKey] ?? 0) + 1 : 0;
-    }
-  }
-  const topStreakEntry = Object.entries(winStreaks).sort(([, a], [, b]) => b - a)[0];
-  const topStreakPlayer = topStreakEntry ? standings.find(s => s.userId === topStreakEntry[0] || s.displayName === topStreakEntry[0]) : null;
-  const topStreakCount = topStreakEntry?.[1] ?? 0;
 
   return (
     <TooltipProvider>
@@ -278,7 +251,7 @@ export const LeagueSeasonPage = () => {
               {
                 statusLabels[status] === 'Active' && (
                   <Tag size="sm" color="secondary">
-                    {formatSeasonEndDate(season.end_date) === 'No end date' ? 'No end date' : `Ends in ${moment(season.end_date).fromNow()}`}
+                    {formatSeasonEndDate(season.end_date) === 'No end date' ? 'No end date' : `Ends ${timeAgo(season.end_date)}`}
                   </Tag>
                 )
               }
@@ -643,6 +616,7 @@ export const LeagueSeasonPage = () => {
               </motion.div>
             </AnimatePresence>
           </Panel>
+          <SeasonAwards awards={awards} />
           {gameSpotlights.length > 0 && (
             <motion.div
               className="w-full grid grid-cols-1 lg:grid-cols-2 gap-3"
@@ -785,11 +759,11 @@ export const LeagueSeasonPage = () => {
                       <div className="grid grid-cols-1 lg:grid-cols-3 gap-0 lg:gap-2 border border-border rounded-lg lg:border-transparent w-full overflow-hidden">
                         <div className="flex flex-col item-start w-full overflow-hidden lg:rounded-lg border-b lg:border border-border">
                           <div className="py-2 px-3 text-xs text-muted-foreground bg-transparent lg:bg-muted">Season Start</div>
-                          <div className="py-1 px-3">{moment(season.start_date).format('MMM D, YYYY')}</div>
+                          <div className="py-1 px-3">{formatDate(season.start_date, 'MMM d, yyyy')}</div>
                         </div>
                         <div className="flex flex-col item-start w-full overflow-hidden lg:rounded-lg border-b lg:border border-border">
                           <div className="py-2 px-3 text-xs text-muted-foreground bg-transparent lg:bg-muted">Season End</div>
-                          <div className="py-1 px-3">{formatSeasonEndDate(season.end_date) === 'No end date' ? 'No end date' : `${moment(season.end_date).format('MMM D, YYYY')}`}</div>
+                          <div className="py-1 px-3">{formatSeasonEndDate(season.end_date) === 'No end date' ? 'No end date' : `${formatDate(season.end_date, 'MMM d, yyyy')}`}</div>
                         </div>
                         <div className="flex flex-col item-start w-full overflow-hidden lg:rounded-lg border-0 lg:border lg:border-border">
                           <div className="py-2 px-3 text-xs text-muted-foreground bg-transparent lg:bg-muted">Scoring System</div>

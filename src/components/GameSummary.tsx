@@ -1,14 +1,14 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { Trophy, Home, Repeat, BadgePlus, CircleSlash2, CheckCircle2, Hash, UsersRound, LandPlot, Medal, ArrowUp, ArrowDown, Minus, Sparkles, Copy, Check, Maximize2, ShieldHalf, CalendarDays, ClipboardCheck, Trash2, Pencil, User, Info, Loader, Share2, Crown } from 'lucide-react';
+import { Trophy, Home, Repeat, BadgePlus, CircleSlash2, CheckCircle2, Hash, UsersRound, LandPlot, Medal, ArrowUp, ArrowDown, Minus, Copy, Check, Maximize2, ShieldHalf, CalendarDays, ClipboardCheck, Trash2, Pencil, BookmarkPlus, User, Info, Loader, Share2, Crown } from 'lucide-react';
 import { Game, Player } from '../types/game';
 import { ScoringSystem } from '../hooks/useScoringSystem';
 import { SeasonRankChange } from '../utils/seasonStandings';
 import { resolveRanking, sortPlayersByRanking, rankPlayers, getWinners, leaderboardHighTotal, leaderboardLowTotal } from '../utils/playerRanking';
 import { useWindowSize } from 'react-use'
 import Confetti from 'react-confetti'
-import { motion, AnimatePresence, useInView } from 'framer-motion';
-import moment from 'moment';
+import { motion, AnimatePresence } from 'motion/react';
+import { formatDate, timeAgo } from '../utils/formatGameDate';
 import { PlayerAvatar } from './ui/PlayerAvatar';
 import { HoverCard, HoverCardContent, HoverCardTrigger } from './ui/hover-card';
 import { ScoreProgressChart } from './ScoreProgressChart';
@@ -21,6 +21,7 @@ import { Tooltip, TooltipProvider } from '../components/ui/tooltip';
 import { FixedActionBar, FixedActionButton } from './ui/FixedActionBar';
 import { SyncStatusBadge } from './ui/SyncStatusBadge';
 import { ShareCardButton } from './ShareCardButton';
+import { GameMomentsCard } from './GameMomentsCard';
 
 interface GameSummaryProps {
   game: Game;
@@ -31,6 +32,7 @@ interface GameSummaryProps {
   restartError?: string | null;
   onDeleteGame?: () => void;
   onEditGame?: () => void;
+  onSaveTemplate?: () => void;
   isDark: boolean;
   profileIds?: Set<string>;
   activeSystem?: ScoringSystem | null;
@@ -101,7 +103,7 @@ function hasNoZeroScoreRounds(scores: number[], playedRounds: number): boolean {
   return true;
 }
 
-const GameStat =({ label, value, icon}) => {
+const GameStat = ({ label, value, icon }: { label: string; value: number; icon?: React.ReactNode }) => {
   return(
     <div className={`flex flex-row justify-center items-center rounded-lg px-1 py-2 gap-0 bg-black/5 dark:bg-white/5 text-foreground`}>
       <div className="opacity-50 mr-1.5">
@@ -128,6 +130,7 @@ export const GameSummary: React.FC<GameSummaryProps> = ({
   restartError = null,
   onDeleteGame,
   onEditGame,
+  onSaveTemplate,
   isDark: _isDark,
   profileIds,
   activeSystem,
@@ -212,14 +215,13 @@ export const GameSummary: React.FC<GameSummaryProps> = ({
   const { width, height } = useWindowSize()
 
   const ref = useRef(null)
-  const isInView = useInView(ref)
 
   setTimeout(() => {
     setIsVisible(false);
   }, 3000);
 
   const generateRankingsTable = () => {
-    const gameDate = moment(game.updatedAt).format('MMM D, YYYY');
+    const gameDate = formatDate(game.updatedAt, 'MMM d, yyyy');
     const header = `${game.name} • ${gameDate} • ${game.maxRounds} Rounds`;
     const rankings = sortedPlayers
       .map((player) => {
@@ -306,7 +308,7 @@ export const GameSummary: React.FC<GameSummaryProps> = ({
             <div className="flex flex-col items-center gap-y-2 pt-1 mt-1">
               <div className="h-px w-full max-w-[32px] border-t border-border"/>
               <small className="text-xs md:text-sm text-muted-foreground">
-                Completed {moment(game.updatedAt).fromNow()}
+                Completed {timeAgo(game.updatedAt)}
               </small>
               <SyncStatusBadge gameId={game.id} />
               {(leagueName || seasonName || activeSystem || scoreKeeperName) && (
@@ -587,6 +589,8 @@ export const GameSummary: React.FC<GameSummaryProps> = ({
             </div>
           </Panel>
 
+          <GameMomentsCard game={game} />
+
           <Panel padding="none" className="p-6 mb-8">
             <div className="flex items-center justify-between mb-6">
               <h3 className="text-2xl font-bold text-foreground">
@@ -600,7 +604,7 @@ export const GameSummary: React.FC<GameSummaryProps> = ({
                 <Maximize2 className="w-5 h-5 text-muted-foreground" />
               </button>
             </div>
-            <ScoreProgressChart players={game.players} setIsFullscreen={() => setIsFullscreen()} isFullscreen={isFullscreen} isDark={document.documentElement.classList.contains('dark')} />
+            <ScoreProgressChart players={game.players} setIsFullscreen={setIsFullscreen} isFullscreen={isFullscreen} isDark={document.documentElement.classList.contains('dark')} />
           </Panel>
 
           <Panel ref={ref} padding="none" className="p-6 mb-28">
@@ -639,12 +643,12 @@ export const GameSummary: React.FC<GameSummaryProps> = ({
                   </div>
                 </div>
               )}
-              <GameStat color={'stone'} label={'Rounds Played'} value={totalRounds} icon={<Hash size={20}/>} />
-              <GameStat color={'yellow'} label={'Players'} value={game.players.length} icon={<UsersRound size={20}/>} />
-              <GameStat color={'green'} label={'Average Score'} value={averageScore} icon={<LandPlot size={20}/>} />
-              <GameStat color={'red'} label={leaderTotalLabel} value={leaderTotal} icon={<Medal size={20}/>} />
+              <GameStat label={'Rounds Played'} value={totalRounds} icon={<Hash size={20}/>} />
+              <GameStat label={'Players'} value={game.players.length} icon={<UsersRound size={20}/>} />
+              <GameStat label={'Average Score'} value={averageScore} icon={<LandPlot size={20}/>} />
+              <GameStat label={leaderTotalLabel} value={leaderTotal} icon={<Medal size={20}/>} />
             </div>
-            <div className="flex items-center gap-2 mt-4">
+            <div className="flex flex-wrap items-center gap-2 mt-4">
               {onEditGame && (
                 <Button
                   variant="outline"
@@ -654,6 +658,17 @@ export const GameSummary: React.FC<GameSummaryProps> = ({
                 >
                   <Pencil className="w-5 h-5 mr-1" />
                   Edit Game
+                </Button>
+              )}
+              {onSaveTemplate && (
+                <Button
+                  variant="outline"
+                  size={'sm'}
+                  onClick={onSaveTemplate}
+                  className="transition p-4 flex items-center justify-center hover:bg-foreground/5 text-muted-foreground hover:text-foreground active:shadow-inner border-l border-border"
+                >
+                  <BookmarkPlus className="w-5 h-5 mr-1" />
+                  Save as Template
                 </Button>
               )}
               {onDeleteGame && (
@@ -722,7 +737,7 @@ export const GameSummary: React.FC<GameSummaryProps> = ({
                 Cancel
               </button>
               <button
-                onClick={() => { setIsConfirmingDelete(false); onDeleteGame(); }}
+                onClick={() => { setIsConfirmingDelete(false); onDeleteGame?.(); }}
                 className="px-4 py-2 rounded-lg bg-red-500 text-white text-sm font-medium hover:bg-red-600 transition-colors"
               >
                 Delete

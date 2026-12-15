@@ -13,6 +13,60 @@ export interface ChangelogEntry {
 // ship a user-facing feature or improvement — see CLAUDE.md.
 export const changelogEntries: ChangelogEntry[] = [
   {
+    date: '2026-12-15',
+    title: 'Records and achievements',
+    description: 'Profiles now show your personal records, like your best game, best round and biggest win, each linked to the game where you set it. There are also achievements to unlock, from your first win and win streaks to comebacks, photo finishes, shooting the moon and winning a season, with progress toward the ones you haven\'t got yet.',
+    category: 'feature',
+  },
+  {
+    date: '2026-12-15',
+    title: 'Game moments',
+    description: 'Finished games now tell their story: comebacks from long odds, players who let a sure win slip away, the round that swung the game, wire-to-wire wins and back-and-forth battles for the lead, all read from the win odds after each round.',
+    category: 'feature',
+  },
+  {
+    date: '2026-12-15',
+    title: 'Season awards',
+    description: 'When a season ends, its page hands out awards like Most Wins, Hot Streak, Biggest Round, Comeback Kid, Nail-Biter and the Wooden Spoon. They\'re in the season-ended email too.',
+    category: 'feature',
+  },
+  {
+    date: '2026-12-15',
+    title: 'Game templates',
+    description: 'Save any game as a template from its options menu or results, then pick it when you start a new game to fill in the name, rounds, scoring and players in one tap. Templates sync to your account when you\'re signed in.',
+    category: 'feature',
+  },
+  {
+    date: '2026-12-15',
+    title: 'House rules for lowest-score-wins games',
+    description: 'Lowest-score-wins games can now use house rules: shoot the moon (score exactly 26, say, and everyone else gets the points instead), and an exact-target reset that drops your total when you land right on the target. Scores are adjusted automatically when each round ends and marked in the score table.',
+    category: 'feature',
+  },
+  {
+    date: '2026-12-15',
+    title: 'Target scores for lowest-score-wins games',
+    description: 'Games where the lowest score wins can now have a target score too, like playing Hearts to 100. Standings show how many points each player has left, win odds account for the game ending early, and you\'ll get a heads-up once someone reaches the target. If nobody has reached it by the last round, an extra round is added, just like in highest-score-wins games.',
+    category: 'feature',
+  },
+  {
+    date: '2026-12-15',
+    title: 'Rematches start fresh',
+    description: 'A rematch now starts with the number of rounds you originally chose, even if the last game ran long chasing a target score. Rematching a game from a season that has since ended keeps it in the league but no longer adds it to the finished season.',
+    category: 'fix',
+  },
+  {
+    date: '2026-12-15',
+    title: 'Undo stays put after undoing everything',
+    description: 'If you undid every change in a game, reopening it could show the Undo button again. Undo history now stays exactly as you left it.',
+    category: 'fix',
+  },
+  {
+    date: '2026-12-15',
+    title: 'Season page and chart fixes',
+    description: 'The season page no longer says "Ends in in 3 days". Hovering a name in the season progress chart legend now highlights that player\'s line.',
+    category: 'fix',
+  },
+  {
     date: '2026-12-02',
     title: 'Search your game history',
     description: 'Find a past game by searching for its name or any player in it, and filter Game History to show only games in progress or completed ones.',

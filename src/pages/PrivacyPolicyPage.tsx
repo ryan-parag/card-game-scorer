@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { motion } from 'motion/react';
 import { ShieldCheck } from 'lucide-react';
 import { getSettings, saveSettings } from '../utils/storage';
 import Topbar from '../components/ui/Topbar';
@@ -245,7 +245,7 @@ export const PrivacyPolicyPage: React.FC = () => {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.2, delay: 0.02 }}
             >
-              {SECTIONS.map((section, i) => (
+              {SECTIONS.map((section) => (
                 <div key={section.heading} className="flex flex-col mb-6">
                   <h2 className="text-sm font-bold text-muted-foreground mb-3">
                     {section.heading}

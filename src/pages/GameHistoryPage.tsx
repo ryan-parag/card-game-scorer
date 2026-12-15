@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { motion } from 'motion/react';
 import { ChevronLeft, ChevronRight, CircleDashed, Check, History, Loader, Search, X } from 'lucide-react';
 import { Game } from '../types/game';
 import { getGames, getSettings, saveSettings } from '../utils/storage';

@@ -1,11 +1,10 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import { Play, BadgePlus, Loader, CircleDashed, Check, History, Trophy, CalendarDays, ShieldHalf, Sparkles } from 'lucide-react';
 import { Game } from '../types/game';
 import { Button } from './ui/button';
-import moment from 'moment';
-import { formatGameDate } from '../utils/formatGameDate';
+import { formatGameDate, timeAgo } from '../utils/formatGameDate';
 import Logo from './ui/ryanLogo';
 import { Tag, TagLink } from './ui/tag';
 import { PlayerAvatar } from './ui/PlayerAvatar';
@@ -110,7 +109,7 @@ export const LaunchScreen: React.FC<LaunchScreenProps> = ({
                           </p>
                         </div>
                         <span className="text-xs text-muted-foreground shrink-0">
-                          {entry.season.end_date === '9999-12-31' ? 'No end date' : `Ends ${moment(entry.season.end_date).fromNow()}`}
+                          {entry.season.end_date === '9999-12-31' ? 'No end date' : `Ends ${timeAgo(entry.season.end_date)}`}
                         </span>
                       </Link>
                     </motion.div>

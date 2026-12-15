@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { rematchName } from './rematchName';
+import { baseGameName, rematchName } from './rematchName';
 
 describe('rematchName', () => {
   it('marks the first rematch without a number', () => {
@@ -18,5 +18,13 @@ describe('rematchName', () => {
 
   it('leaves "Rematch" in the middle of a name alone', () => {
     expect(rematchName('The (Rematch) Cup')).toBe('The (Rematch) Cup (Rematch)');
+  });
+});
+
+describe('baseGameName', () => {
+  it('strips rematch suffixes', () => {
+    expect(baseGameName('Hearts (Rematch 3)')).toBe('Hearts');
+    expect(baseGameName('Hearts (Rematch) (Rematch)')).toBe('Hearts');
+    expect(baseGameName('Hearts')).toBe('Hearts');
   });
 });

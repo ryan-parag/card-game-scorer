@@ -1,7 +1,8 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
-import { Game, Player, GameHistory } from '../types/game';
+import { Game, Player, GameHistory, ScoringRules } from '../types/game';
 import { saveGame, saveGameHistory, getGameHistory } from '../utils/storage';
-import { resolveRanking } from '../utils/playerRanking';
+import { playersAtTarget } from '../utils/playerRanking';
+import { applyRoundRules, roundFor } from '../utils/scoringRules';
 
 export const useGame = (initialGame?: Game) => {
   const [game, setGame] = useState<Game | null>(initialGame || null);
@@ -19,11 +20,14 @@ export const useGame = (initialGame?: Game) => {
     saveGame(nextGame).catch(console.error);
   }, []);
 
+  // An empty history is saved too, so undoing every step can't leave old
+  // steps behind in storage to reappear after a reload.
   const commitHistory = useCallback((nextHistory: GameHistory[]) => {
     historyRef.current = nextHistory;
     setHistory(nextHistory);
-    if (nextHistory.length > 0) {
-      saveGameHistory(nextHistory).catch(console.error);
+    const gameId = gameRef.current?.id;
+    if (gameId) {
+      saveGameHistory(gameId, nextHistory).catch(console.error);
     }
   }, []);
 
@@ -53,10 +57,14 @@ export const useGame = (initialGame?: Game) => {
   const updateGame = useCallback((updatedGame: Game, action: string = 'update') => {
     const currentState = gameRef.current;
     if (currentState) {
+      // Steps are matched by timestamp when syncing, so keep them unique even
+      // when two edits land in the same millisecond.
+      const last = historyRef.current[historyRef.current.length - 1];
+      const lastTime = last ? Date.parse(last.timestamp) : 0;
       const newEntry = {
         action,
         gameState: JSON.parse(JSON.stringify(currentState)),
-        timestamp: new Date().toISOString()
+        timestamp: new Date(Math.max(Date.now(), lastTime + 1)).toISOString()
       };
       commitHistory([...historyRef.current, newEntry].slice(-50));
     }
@@ -95,14 +103,19 @@ export const useGame = (initialGame?: Game) => {
     const game = gameRef.current;
     if (!game) return;
 
+    // Editing a round that scoring rules already changed starts it over from
+    // the scores as entered, so the rules can be applied again below.
+    const adjusted = roundFor(game, roundIndex);
+
     const updatedPlayers = game.players.map((player) => {
-      if (player.id !== playerId) return player;
+      const enteredScore = adjusted?.scores[player.id];
+      if (player.id !== playerId && enteredScore === undefined) return player;
 
       const roundScores = [...player.roundScores];
       while (roundScores.length <= roundIndex) {
         roundScores.push(0);
       }
-      roundScores[roundIndex] = score;
+      roundScores[roundIndex] = player.id === playerId ? score : enteredScore!;
 
       return {
         ...player,
@@ -111,11 +124,17 @@ export const useGame = (initialGame?: Game) => {
       };
     });
 
-    const updatedGame: Game = {
+    let updatedGame: Game = {
       ...game,
       players: updatedPlayers,
+      rounds: adjusted ? game.rounds.filter(r => r !== adjusted) : game.rounds,
       score_recorded_by: scoreKeeperIdRef.current ?? game.score_recorded_by ?? null,
     };
+    // Earlier rounds are already finished; the current one gets its rules
+    // when the round ends.
+    if (roundIndex < game.currentRound - 1) {
+      updatedGame = applyRoundRules(updatedGame, roundIndex);
+    }
 
     updateGame(updatedGame, 'update_score');
   }, [updateGame]);
@@ -167,7 +186,10 @@ export const useGame = (initialGame?: Game) => {
     const updatedGame = {
       ...game,
       players: updatedPlayers,
+      rounds: game.rounds.filter(r => r.roundNumber <= safeMax),
       maxRounds: safeMax,
+      // Choosing a round count by hand replaces the original plan.
+      ...(game.plannedRounds !== undefined ? { plannedRounds: safeMax } : {}),
       currentRound: Math.min(game.currentRound, safeMax)
     };
 
@@ -206,14 +228,25 @@ export const useGame = (initialGame?: Game) => {
     updateGame({ ...game, targetScore }, 'set_target_score');
   }, [updateGame]);
 
-  const nextRound = useCallback(() => {
+  // Applies to rounds finished from now on; finished rounds keep their scores.
+  const setScoringRules = useCallback((scoringRules: ScoringRules | undefined) => {
     const game = gameRef.current;
     if (!game) return;
+    // Clearing saves {} rather than dropping the field, so the old rules are
+    // overwritten in Supabase (undefined fields aren't sent).
+    const next = scoringRules ?? (game.scoringRules ? {} : undefined);
+    if (JSON.stringify(game.scoringRules) === JSON.stringify(next)) return;
+    updateGame({ ...game, scoringRules: next }, 'set_scoring_rules');
+  }, [updateGame]);
+
+  const nextRound = useCallback(() => {
+    const current = gameRef.current;
+    if (!current) return;
+    const game = applyRoundRules(current, current.currentRound - 1);
 
     const atLastRound = game.currentRound >= game.maxRounds;
     const noOneReachedTarget = game.targetScore !== undefined
-      && resolveRanking(game) === 'high-wins'
-      && !game.players.some(p => p.totalScore >= game.targetScore!);
+      && playersAtTarget(game).length === 0;
 
     // On the last round, if nobody's hit the target score yet, keep the game
     // going by extending it a round rather than forcing a completion.
@@ -229,6 +262,7 @@ export const useGame = (initialGame?: Game) => {
       players: updatedPlayers,
       currentRound: game.currentRound + 1,
       maxRounds: shouldAutoExtend ? game.maxRounds + 1 : game.maxRounds,
+      plannedRounds: shouldAutoExtend ? (game.plannedRounds ?? game.maxRounds) : game.plannedRounds,
     };
     updateGame(updatedGame, shouldAutoExtend ? 'auto_extend_round' : 'next_round');
   }, [updateGame]);
@@ -242,8 +276,9 @@ export const useGame = (initialGame?: Game) => {
   }, [commitGame, commitHistory]);
 
   const completeGame = useCallback(() => {
-    const game = gameRef.current;
-    if (!game) return;
+    const current = gameRef.current;
+    if (!current) return;
+    const game = applyRoundRules(current, current.currentRound - 1);
 
     const updatedGame = {
       ...game,
@@ -273,6 +308,7 @@ export const useGame = (initialGame?: Game) => {
     setCollectProposedScores,
     setRanking,
     setTargetScore,
+    setScoringRules,
     setLeague,
     nextRound,
     completeGame,

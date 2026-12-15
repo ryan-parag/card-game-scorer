@@ -3,8 +3,9 @@ import { Game } from '../types/game';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Panel } from './ui/Panel';
-import { motion, AnimatePresence } from 'framer-motion';
-import { ShieldHalf } from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
+import { BookMarked, ShieldHalf, X } from 'lucide-react';
+import type { GameTemplate } from '../utils/gameTemplates';
 import {
   Select,
   SelectContent,
@@ -13,6 +14,8 @@ import {
   SelectValue,
 } from './ui/select';
 import { FixedActionBar, FixedActionButton } from './ui/FixedActionBar';
+import { ScoringRulesFields } from './ScoringRulesFields';
+import { draftFromRules, rulesFromDraft } from '../utils/scoringRules';
 
 export interface AvailableLeague {
   id: string;
@@ -27,20 +30,41 @@ interface GameSetupProps {
   availableLeagues?: AvailableLeague[];
   initialLeagueId?: string;
   initialSeasonId?: string;
+  templates?: GameTemplate[];
+  selectedTemplateId?: string | null;
+  onSelectTemplate?: (template: GameTemplate | null) => void;
+  onDeleteTemplate?: (template: GameTemplate) => void;
 }
 
-export const GameSetup: React.FC<GameSetupProps> = ({ onBack, onNext, availableLeagues, initialLeagueId, initialSeasonId }) => {
+export const GameSetup: React.FC<GameSetupProps> = ({
+  onBack: _onBack, onNext, availableLeagues, initialLeagueId, initialSeasonId,
+  templates = [], selectedTemplateId = null, onSelectTemplate, onDeleteTemplate,
+}) => {
   const [gameName, setGameName] = useState('');
   const [maxRounds, setMaxRounds] = useState(3);
   const [showMoreRounds, setShowMoreRounds] = useState(false);
   const [collectProposedScores, setCollectProposedScores] = useState(false);
   const [ranking, setRanking] = useState<Game['ranking']>('high-wins');
   const [targetScore, setTargetScoreInput] = useState<string>('');
+  const [rulesDraft, setRulesDraft] = useState(() => draftFromRules(undefined));
   const [gameType, setGameType] = useState<'standard' | 'custom'>('standard');
   const [selectedLeagueId, setSelectedLeagueId] = useState<string>(initialLeagueId ?? '');
   const [selectedSeasonId, setSelectedSeasonId] = useState<string>(initialSeasonId ?? '');
 
   const selectedLeague = availableLeagues?.find(l => l.id === selectedLeagueId);
+
+  // Fills in the form from a template; its players are used on the next step.
+  const applyTemplate = (template: GameTemplate) => {
+    const { config } = template;
+    setGameName(config.gameName);
+    setMaxRounds(config.maxRounds);
+    setShowMoreRounds(config.maxRounds > 10);
+    setCollectProposedScores(config.collectProposedScores);
+    setRanking(config.ranking);
+    setTargetScoreInput(config.targetScore?.toString() ?? '');
+    setRulesDraft(draftFromRules(config.scoringRules));
+    onSelectTemplate?.(template);
+  };
 
   const handleLeagueChange = (val: string) => {
     setSelectedLeagueId(val === '__none__' ? '' : val);
@@ -51,13 +75,17 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onBack, onNext, availableL
     if (!gameName.trim()) return;
 
     const parsedTargetScore = targetScore.trim() === '' ? undefined : Math.max(1, parseInt(targetScore, 10));
+    const scoringRules = ranking === 'low-wins'
+      ? rulesFromDraft(rulesDraft, parsedTargetScore !== undefined)
+      : undefined;
 
     onNext({
       name: gameName,
       maxRounds,
       collectProposedScores,
       ranking,
-      targetScore: ranking === 'high-wins' ? parsedTargetScore : undefined,
+      targetScore: parsedTargetScore,
+      scoringRules,
       gameType,
       status: 'setup',
       league_id: selectedLeagueId || null,
@@ -76,6 +104,59 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onBack, onNext, availableL
 
         <Panel className="relative">
           <div className="space-y-8">
+            {templates.length > 0 && (
+              <div>
+                <label className="flex items-center gap-2 text-lg font-medium text-foreground mb-3">
+                  <BookMarked className="w-5 h-5 text-muted-foreground" />
+                  Templates
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  {templates.map((template) => {
+                    const selected = template.id === selectedTemplateId;
+                    return (
+                      <div
+                        key={template.id}
+                        className={`inline-flex items-center rounded-lg border text-sm transition ${
+                          selected ? 'bg-primary text-primary-foreground border-primary' : 'border-input text-foreground hover:bg-muted'
+                        }`}
+                      >
+                        <button
+                          onClick={() => (selected ? onSelectTemplate?.(null) : applyTemplate(template))}
+                          className="pl-3 pr-1 py-1.5 text-left"
+                          title={`${template.config.players.length} players · ${template.config.maxRounds} rounds`}
+                        >
+                          <span className="font-medium">{template.name}</span>
+                          <span className={`ml-1.5 text-xs ${selected ? 'opacity-80' : 'text-muted-foreground'}`}>
+                            {template.config.players.length}p
+                          </span>
+                        </button>
+                        {onDeleteTemplate && (
+                          <button
+                            onClick={() => {
+                              if (window.confirm(`Delete the "${template.name}" template?`)) {
+                                if (selected) onSelectTemplate?.(null);
+                                onDeleteTemplate(template);
+                              }
+                            }}
+                            className={`px-1.5 py-1.5 rounded-r-lg ${selected ? 'hover:bg-white/10' : 'text-muted-foreground hover:text-foreground'}`}
+                            aria-label={`Delete ${template.name} template`}
+                            title="Delete template"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+                <p className="text-sm text-muted-foreground mt-2">
+                  {selectedTemplateId
+                    ? "Settings filled in from the template. You'll start with its players on the next step."
+                    : 'Start from a saved setup, players included.'}
+                </p>
+              </div>
+            )}
+
             <motion.div
               className="relative"
               initial={{ opacity: 0, bottom: '-8px' }}
@@ -209,25 +290,42 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onBack, onNext, availableL
             </div>
 
             {/* Target score (optional) */}
-            {ranking === 'high-wins' && (
+            <div>
+              <label className="block text-lg font-medium text-foreground mb-2">
+                Target Score <span className="text-sm font-normal text-muted-foreground">(optional)</span>
+              </label>
+              <p className="text-sm text-muted-foreground mb-3">
+                {ranking === 'high-wins'
+                  ? 'Set a score to race to — standings will show how far each player is from winning.'
+                  : 'Set a score that ends the game (e.g. 100 in Hearts) — once anyone reaches it, the lowest score wins.'}
+              </p>
+              <Input
+                type="tel"
+                value={targetScore}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  if (value === '' || /^\d+$/.test(value)) {
+                    setTargetScoreInput(value);
+                  }
+                }}
+                placeholder={ranking === 'high-wins' ? 'eg. 200 points' : 'eg. 100 points'}
+                className="w-full"
+              />
+              </div>
+
+            {/* House rules (optional, low-wins games) */}
+            {ranking === 'low-wins' && (
               <div>
                 <label className="block text-lg font-medium text-foreground mb-2">
-                  Target Score <span className="text-sm font-normal text-muted-foreground">(optional)</span>
+                  Scoring Rules <span className="text-sm font-normal text-muted-foreground">(optional)</span>
                 </label>
                 <p className="text-sm text-muted-foreground mb-3">
-                  Set a score to race to — standings will show how far each player is from winning.
+                  House rules for games like Hearts. Scores are adjusted automatically when each round ends.
                 </p>
-                <Input
-                  type="tel"
-                  value={targetScore}
-                  onChange={(e) => {
-                    const value = e.target.value;
-                    if (value === '' || /^\d+$/.test(value)) {
-                      setTargetScoreInput(value);
-                    }
-                  }}
-                  placeholder="eg. 200 points"
-                  className="w-full"
+                <ScoringRulesFields
+                  draft={rulesDraft}
+                  onChange={setRulesDraft}
+                  targetScore={targetScore.trim() === '' ? undefined : parseInt(targetScore, 10)}
                 />
               </div>
             )}

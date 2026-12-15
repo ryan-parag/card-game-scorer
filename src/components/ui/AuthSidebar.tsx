@@ -6,12 +6,12 @@ import { Button } from './button';
 import { CircleUserRound, Trophy, ShieldHalf, ClipboardCheck, History, LayoutDashboard, BadgePlus, Users, Palette, ChevronRight, Sparkles } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { NeutralSelector, NeutralKey } from '@/components/ui/NeutralSelector';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import { usePendingFriendRequestCount } from '@/hooks/useFriends';
  
 export default function AuthSidebar({ user, handleSignOut }: { user: any, handleSignOut: () => void }) {
   const navigate = useNavigate();
-  const [neutral, setNeutral] = useState<NeutralKey>(getSettings().neutral || 'stone');
+  const [neutral, setNeutral] = useState<NeutralKey>((getSettings().neutral as NeutralKey) || 'stone');
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
   const friendRequestCount = usePendingFriendRequestCount(user?.id);

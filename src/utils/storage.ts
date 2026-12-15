@@ -95,27 +95,63 @@ const uploadGame = async (game: Game) => {
   if (error) throw error;
 };
 
+// Timestamps of the undo steps each game has in Supabase, as far as this
+// device knows. Lets a save send only what changed (usually one new step, or
+// one removed by undo) instead of rewriting the whole history every time.
+const syncedHistory = new Map<string, string[]>();
+
+const historyRow = (gameId: string, h: GameHistory): GameHistoryRow => ({
+  game_id: gameId,
+  action: h.action,
+  game_state: h.gameState,
+  timestamp: h.timestamp,
+});
+
 const uploadHistory = async (gameId: string, history: GameHistory[]) => {
   if (!supabase) return;
   if (isOffline()) throw new Error('offline');
 
-  const { error: deleteError } = await supabase
-    .from('game_history')
-    .delete()
-    .eq('game_id', gameId);
-  if (deleteError) throw deleteError;
+  const known = syncedHistory.get(gameId);
+  // Forget what's synced until this upload finishes, so a failure part-way
+  // through falls back to a full rewrite on the next try.
+  syncedHistory.delete(gameId);
 
-  const historyRows: GameHistoryRow[] = history.map(h => ({
-    game_id: h.gameState.id,
-    action: h.action,
-    game_state: h.gameState,
-    timestamp: h.timestamp,
-  }));
+  const wanted = new Set(history.map(h => h.timestamp));
+  if (known) {
+    const knownSet = new Set(known);
+    const removed = known.filter(t => !wanted.has(t));
+    const added = history.filter(h => !knownSet.has(h.timestamp));
 
-  const { error } = await supabase
-    .from('game_history')
-    .insert(historyRows);
-  if (error) throw error;
+    if (removed.length > 0) {
+      const { error } = await supabase
+        .from('game_history')
+        .delete()
+        .eq('game_id', gameId)
+        .in('timestamp', removed);
+      if (error) throw error;
+    }
+    if (added.length > 0) {
+      const { error } = await supabase
+        .from('game_history')
+        .insert(added.map(h => historyRow(gameId, h)));
+      if (error) throw error;
+    }
+  } else {
+    const { error: deleteError } = await supabase
+      .from('game_history')
+      .delete()
+      .eq('game_id', gameId);
+    if (deleteError) throw deleteError;
+
+    if (history.length > 0) {
+      const { error } = await supabase
+        .from('game_history')
+        .insert(history.map(h => historyRow(gameId, h)));
+      if (error) throw error;
+    }
+  }
+
+  syncedHistory.set(gameId, [...wanted]);
 };
 
 let activeSync: Promise<void> | null = null;
@@ -314,6 +350,8 @@ export const getGame = async (id: string): Promise<Game | null> => {
 export const deleteGame = async (id: string): Promise<void> => {
   clearPendingGame(id);
   clearPendingHistory(id);
+  latestHistory.delete(id);
+  syncedHistory.delete(id);
 
   if (!supabase) {
     const games = getGamesFromLocalStorage().filter(g => g.id !== id);
@@ -339,6 +377,8 @@ export const deleteGame = async (id: string): Promise<void> => {
 export const clearAllGames = async (): Promise<void> => {
   writeJson(PENDING_GAMES_KEY, {});
   writeJson(PENDING_HISTORY_KEY, {});
+  latestHistory.clear();
+  syncedHistory.clear();
   notifySyncListeners();
 
   if (!supabase) {
@@ -360,21 +400,29 @@ export const clearAllGames = async (): Promise<void> => {
   }
 };
 
-export const saveGameHistory = async (history: GameHistory[]): Promise<void> => {
+// Newest history waiting to upload for each game. Saves can arrive faster than
+// they upload (one per score typed); queued saves only send the newest copy.
+const latestHistory = new Map<string, GameHistory[]>();
+
+export const saveGameHistory = async (gameId: string, history: GameHistory[]): Promise<void> => {
   if (!supabase) {
-    localStorage.setItem('card-game-scorer-history', JSON.stringify(history));
+    const others = readJson<GameHistory[]>('card-game-scorer-history', [])
+      .filter(h => h.gameState?.id !== gameId);
+    writeJson('card-game-scorer-history', [...others, ...history]);
     return;
   }
 
-  const gameId = history[0]?.gameState?.id;
-  if (!gameId) return;
-
+  latestHistory.set(gameId, history);
   return enqueue(`history:${gameId}`, async () => {
+    const latest = latestHistory.get(gameId);
+    if (!latest) return;
+    latestHistory.delete(gameId);
     try {
-      await uploadHistory(gameId, history);
+      await uploadHistory(gameId, latest);
       clearPendingHistory(gameId);
     } catch (error) {
-      setPendingHistory(gameId, history);
+      // A newer save is already queued and will park itself if it fails too.
+      if (!latestHistory.has(gameId)) setPendingHistory(gameId, latest);
     }
   });
 };
@@ -411,7 +459,8 @@ export const getGameHistory = async (gameId?: string): Promise<GameHistory[]> =>
     }
     
     if (!data) return [];
-    
+
+    if (gameId) syncedHistory.set(gameId, data.map(row => row.timestamp));
     return data.map(row => ({
       action: row.action,
       gameState: row.game_state,

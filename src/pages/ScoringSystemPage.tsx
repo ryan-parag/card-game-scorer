@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ClipboardCheck, Plus, Pencil, Trash2, Loader, ChevronDown, ChevronUp, X } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import { supabase } from '../lib/supabase';
 import { getSettings, saveSettings } from '../utils/storage';
 import Topbar from '../components/ui/Topbar';
@@ -76,13 +76,11 @@ function RuleEditor({
 function SystemCard({
   system,
   isOwner,
-  currentUserId,
   onUpdate,
   onDelete,
 }: {
   system: ScoringSystem;
   isOwner: boolean;
-  currentUserId: string | undefined;
   onUpdate: (updates: { name?: string; description?: string | null; rules?: { rank: number; points: number }[] }) => Promise<string | null>;
   onDelete: () => Promise<string | null>;
 }) {
@@ -391,7 +389,6 @@ export const ScoringSystemPage = () => {
                     key={system.id}
                     system={system}
                     isOwner={isOwner(system)}
-                    currentUserId={currentUserId}
                     onUpdate={updates => updateSystem(system.id, updates)}
                     onDelete={() => deleteSystem(system.id)}
                   />

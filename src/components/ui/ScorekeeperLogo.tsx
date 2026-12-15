@@ -1,7 +1,7 @@
-import { motion } from "framer-motion";
+import { motion } from "motion/react";
 import { Heart, Spade, Club, Diamond } from "lucide-react";
 
-export const ScorekeeperLogo = ({ size = "md", noAnimate }) => {
+export const ScorekeeperLogo = ({ size = "md", noAnimate = false }: { size?: "sm" | "md" | "lg"; noAnimate?: boolean }) => {
 
   const sizeClasses = {
     sm: "w-12 h-12 rounded-xl rounded-xl",
