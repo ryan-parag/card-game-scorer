@@ -7,7 +7,7 @@ import { Profile } from '../hooks/useFriends';
 import { useFriends } from '../hooks/useFriends';
 import { usePlayerGames } from '../hooks/usePlayerGames';
 import { computeCareerStats } from '../utils/playerCareerStats';
-import { computeAchievements, computePlayerRecords } from '../utils/achievements';
+import { computeAchievements, computePlayerRecords, hasBackToBackTitles } from '../utils/achievements';
 import { PlayerAchievements, PlayerRecords } from '../components/PlayerAchievements';
 import { computeHeadToHead } from '../utils/headToHead';
 import { computeSeasonStatus } from '../hooks/useLeagues';
@@ -87,6 +87,7 @@ export const PublicProfilePage = () => {
 
     const fetchGameStats = async () => {
       if (!supabase) return;
+      setBackToBackTitles(false);
       const { data: userGames } = await supabase
         .from('games')
         .select('season_id')
@@ -210,6 +211,19 @@ export const PublicProfilePage = () => {
       setSeasonWins(
         [...seasonWinDetails].sort((a, b) => new Date(b.endDate).getTime() - new Date(a.endDate).getTime())
       );
+
+      // Back-to-back titles need every season of the leagues won more than
+      // once, including seasons this player sat out.
+      const winsByLeague: Record<string, number> = {};
+      seasonWinDetails.forEach(w => { winsByLeague[w.leagueId] = (winsByLeague[w.leagueId] ?? 0) + 1; });
+      const repeatLeagues = Object.keys(winsByLeague).filter(id => winsByLeague[id] >= 2);
+      if (repeatLeagues.length > 0) {
+        const { data: leagueSeasons } = await supabase
+          .from('league_seasons')
+          .select('id, league_id, start_date')
+          .in('league_id', repeatLeagues);
+        setBackToBackTitles(hasBackToBackTitles(seasonWinDetails.map(w => w.seasonId), leagueSeasons ?? []));
+      }
     };
 
     fetchGameStats();
@@ -247,13 +261,29 @@ export const PublicProfilePage = () => {
 
   const [gameStats, setGameStats] = useState({ podiums: 0, perfectGames: 0, longestZeroStreak: 0 });
   const [seasonWins, setSeasonWins] = useState<SeasonWin[]>([]);
+  const [backToBackTitles, setBackToBackTitles] = useState(false);
+  const [gamesScorekept, setGamesScorekept] = useState(0);
+
+  useEffect(() => {
+    if (!supabase || !userId) return;
+    let cancelled = false;
+    supabase
+      .from('games')
+      .select('id', { count: 'exact', head: true })
+      .eq('status', 'completed')
+      .eq('score_recorded_by', userId)
+      .then(({ count }) => { if (!cancelled) setGamesScorekept(count ?? 0); });
+    return () => { cancelled = true; };
+  }, [userId]);
   const playerRecords = useMemo(
     () => (userId ? computePlayerRecords(playerGames, userId) : []),
     [playerGames, userId]
   );
   const achievements = useMemo(
-    () => (userId ? computeAchievements(playerGames, userId, seasonWins.length) : []),
-    [playerGames, userId, seasonWins.length]
+    () => (userId
+      ? computeAchievements(playerGames, userId, { seasonTitles: seasonWins.length, backToBackTitles, gamesScorekept })
+      : []),
+    [playerGames, userId, seasonWins.length, backToBackTitles, gamesScorekept]
   );
   const [friendActionBusy, setFriendActionBusy] = useState(false);
   const [friendActionError, setFriendActionError] = useState('');

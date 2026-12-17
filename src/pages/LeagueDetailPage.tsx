@@ -3,7 +3,7 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
   ShieldHalf, Users, CalendarDays, Plus, CircleUserRound,
   Search, Loader, ChevronRight, Crown, UserMinus, Trash2, LogOut, SlidersHorizontal,
-  Trophy, Medal, Flame, TrendingUp, Swords
+  Trophy, Medal, Flame, TrendingUp, Swords, Zap, ArrowDownToLine, Repeat, Gamepad2
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { supabase } from '../lib/supabase';
@@ -234,8 +234,8 @@ export const LeagueDetailPage = () => {
     [leagueGames, leagueSeasons, leagueMembers, scoringSystems]
   );
   const leagueStats = useMemo(
-    () => leagueMembers && leagueSeasons ? computeLeagueStats(leagueGames, leagueSeasons, leagueMembers) : null,
-    [leagueGames, leagueSeasons, leagueMembers]
+    () => leagueMembers && leagueSeasons ? computeLeagueStats(leagueGames, leagueSeasons, leagueMembers, seasonTitles) : null,
+    [leagueGames, leagueSeasons, leagueMembers, seasonTitles]
   );
 
   const [showCreateSeason, setShowCreateSeason] = useState(false);
@@ -816,26 +816,47 @@ export const LeagueDetailPage = () => {
               { label: 'Highest score', icon: <Flame className="w-3.5 h-3.5 text-orange-500" />, record: leagueStats.highestScore, format: (v: number) => `${v} pts` },
               { label: 'Biggest win', icon: <TrendingUp className="w-3.5 h-3.5 text-green-500" />, record: leagueStats.biggestMargin, format: (v: number) => `by ${v} pts` },
               { label: 'Most wins in a season', icon: <Trophy className="w-3.5 h-3.5 text-yellow-500" />, record: leagueStats.mostWinsInSeason, format: (v: number) => `${v} win${v === 1 ? '' : 's'}` },
-              { label: 'Top rivalry', icon: <Swords className="w-3.5 h-3.5 text-indigo-500" />, record: leagueStats.topRivalry, format: (v: number) => `${v} times` },
+              { label: 'Top rivalry', icon: <Swords className="w-3.5 h-3.5 text-indigo-500" />, record: leagueStats.topRivalry, format: (v: number) => `${v} times`, joiner: ' vs ' },
+              { label: 'Best round', icon: <Zap className="w-3.5 h-3.5 text-amber-500" />, record: leagueStats.bestRound, format: (v: number) => `${v} pts` },
+              { label: 'Lowest winning score', icon: <ArrowDownToLine className="w-3.5 h-3.5 text-sky-500" />, record: leagueStats.lowestWinningScore, format: (v: number) => `${v} pts` },
+              { label: 'Longest win streak', icon: <Repeat className="w-3.5 h-3.5 text-rose-500" />, record: leagueStats.longestWinStreak, format: (v: number) => `${v} in a row` },
+              { label: 'Most titles', icon: <Crown className="w-3.5 h-3.5 text-yellow-500" />, record: leagueStats.mostTitles, format: (v: number) => `${v} season${v === 1 ? '' : 's'}` },
+              { label: 'Most games played', icon: <Gamepad2 className="w-3.5 h-3.5 text-muted-foreground" />, record: leagueStats.mostGamesPlayed, format: (v: number) => `${v} games` },
             ].filter(r => r.record);
             if (records.length === 0) return null;
             return (
               <Panel border="subtle" padding="none" delay={0.1} className="w-full p-4 lg:p-6">
                 <p className="text-sm font-medium text-foreground pb-3">League records</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {records.map(({ label, icon, record, format }) => (
-                    <div key={label} className="rounded-xl bg-secondary px-3 py-2.5 min-w-0">
-                      <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-1">
-                        {icon}
-                        {label}
+                  {records.map(({ label, icon, record, format, joiner }) => {
+                    const content = (
+                      <>
+                        <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-1">
+                          {icon}
+                          {label}
+                        </div>
+                        <p className="text-sm font-semibold text-foreground truncate">
+                          {record!.playerNames.join(joiner ?? ', ')}
+                          <span className="font-normal text-muted-foreground"> &middot; {format(record!.value)}</span>
+                        </p>
+                        <p className="text-xs text-muted-foreground truncate">{record!.context}</p>
+                      </>
+                    );
+                    // Records set in a single game link to it.
+                    return record!.gameId ? (
+                      <Link
+                        key={label}
+                        to={`/game/${record!.gameId}`}
+                        className="rounded-xl bg-secondary px-3 py-2.5 min-w-0 hover:bg-secondary/70 transition-colors"
+                      >
+                        {content}
+                      </Link>
+                    ) : (
+                      <div key={label} className="rounded-xl bg-secondary px-3 py-2.5 min-w-0">
+                        {content}
                       </div>
-                      <p className="text-sm font-semibold text-foreground truncate">
-                        {record!.playerNames.join(' vs ')}
-                        <span className="font-normal text-muted-foreground"> &middot; {format(record!.value)}</span>
-                      </p>
-                      <p className="text-xs text-muted-foreground truncate">{record!.context}</p>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </Panel>
             );

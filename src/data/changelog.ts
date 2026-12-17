@@ -13,6 +13,24 @@ export interface ChangelogEntry {
 // ship a user-facing feature or improvement — see CLAUDE.md.
 export const changelogEntries: ChangelogEntry[] = [
   {
+    date: '2026-12-17',
+    title: 'More achievements, now linked to where you earned them',
+    description: 'Five new achievements: Buzzer Beater (win from behind in the final round), Never Behind (lead after every round of a win), Rivalry (10 games against the same person), Scorekeeper (keep score for 25 games) and Dynasty (win back-to-back seasons). Hover over or tap an unlocked achievement to see the game where you first earned it.',
+    category: 'feature',
+  },
+  {
+    date: '2026-12-17',
+    title: 'More league records',
+    description: 'League pages now also track the best single round, lowest winning score, longest win streak, most season titles and most games played. Records set in a single game link straight to it.',
+    category: 'improvement',
+  },
+  {
+    date: '2026-12-17',
+    title: 'Achievements explain themselves',
+    description: 'Hover over an achievement on a profile, or tap it on your phone, to see exactly how to unlock it and how close you are. Moonshot now explains what shooting the moon means and how to turn it on for your games.',
+    category: 'improvement',
+  },
+  {
     date: '2026-12-15',
     title: 'Records and achievements',
     description: 'Profiles now show your personal records, like your best game, best round and biggest win, each linked to the game where you set it. There are also achievements to unlock, from your first win and win streaks to comebacks, photo finishes, shooting the moon and winning a season, with progress toward the ones you haven\'t got yet.',

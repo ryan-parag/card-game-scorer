@@ -9,6 +9,8 @@ export interface LeagueRecord {
   playerNames: string[];
   // Where the record was set: a game name or a season name.
   context: string;
+  // The game it was set in, for records set in a single game.
+  gameId?: string;
 }
 
 export interface LeagueStats {
@@ -21,6 +23,11 @@ export interface LeagueStats {
   biggestMargin: LeagueRecord | null;
   mostWinsInSeason: LeagueRecord | null;
   topRivalry: LeagueRecord | null;
+  bestRound: LeagueRecord | null;
+  lowestWinningScore: LeagueRecord | null;
+  longestWinStreak: LeagueRecord | null;
+  mostGamesPlayed: LeagueRecord | null;
+  mostTitles: LeagueRecord | null;
 }
 
 function displayNameFor(player: Player, leagueMembers: LeagueMember[]): string {
@@ -46,39 +53,71 @@ export function computeSeasonChampions(
   return titles;
 }
 
+// seasonTitles is computeSeasonChampions' result, for the most-titles record.
 export function computeLeagueStats(
   completedGames: Game[],
   seasons: LeagueSeason[],
-  leagueMembers: LeagueMember[]
+  leagueMembers: LeagueMember[],
+  seasonTitles: Record<string, number> = {}
 ): LeagueStats {
   const keyFor = (p: Player) => standingsKeyForPlayer(p.id, p.name, leagueMembers);
   const playerKeys = new Set<string>();
   let highestScore: LeagueRecord | null = null;
   let biggestMargin: LeagueRecord | null = null;
+  let bestRound: LeagueRecord | null = null;
+  let lowestWinningScore: LeagueRecord | null = null;
+  let longestWinStreak: LeagueRecord | null = null;
   const rivalries: Record<string, { names: string[]; count: number }> = {};
+  const names: Record<string, string> = {};
+  const gamesPlayed: Record<string, number> = {};
+  const streaks: Record<string, number> = {};
 
-  for (const game of completedGames) {
-    game.players.forEach(p => playerKeys.add(keyFor(p)));
+  const chronological = [...completedGames].sort(
+    (a, b) => new Date(a.updatedAt).getTime() - new Date(b.updatedAt).getTime()
+  );
 
-    // A high score only means something in games where high scores win.
+  for (const game of chronological) {
+    const ranks = rankGamePlayers(game);
+    for (const { player: p, rank } of ranks) {
+      const key = keyFor(p);
+      playerKeys.add(key);
+      names[key] = displayNameFor(p, leagueMembers);
+      gamesPlayed[key] = (gamesPlayed[key] ?? 0) + 1;
+      // Streaks run across the games each player plays in; sitting one out doesn't end it.
+      streaks[key] = rank === 1 ? (streaks[key] ?? 0) + 1 : 0;
+      if (streaks[key] >= 2 && (!longestWinStreak || streaks[key] > longestWinStreak.value)) {
+        longestWinStreak = { value: streaks[key], playerNames: [names[key]], context: `ending in ${game.name}`, gameId: game.id };
+      }
+    }
+
+    // High scores only mean something in games where high scores win.
     if (game.ranking !== 'low-wins') {
       for (const p of game.players) {
         if (!highestScore || p.totalScore > highestScore.value) {
-          highestScore = { value: p.totalScore, playerNames: [displayNameFor(p, leagueMembers)], context: game.name };
+          highestScore = { value: p.totalScore, playerNames: [displayNameFor(p, leagueMembers)], context: game.name, gameId: game.id };
+        }
+        const top = p.roundScores.length > 0 ? Math.max(...p.roundScores) : null;
+        if (top !== null && top > 0 && (!bestRound || top > bestRound.value)) {
+          bestRound = { value: top, playerNames: [displayNameFor(p, leagueMembers)], context: game.name, gameId: game.id };
+        }
+      }
+    } else {
+      for (const { player: p, rank } of ranks) {
+        if (rank === 1 && (!lowestWinningScore || p.totalScore < lowestWinningScore.value)) {
+          lowestWinningScore = { value: p.totalScore, playerNames: [displayNameFor(p, leagueMembers)], context: game.name, gameId: game.id };
         }
       }
     }
 
     // Margin and rivalry need an outright winner and an outright runner-up.
-    const ranked = rankGamePlayers(game);
-    const winners = ranked.filter(r => r.rank === 1);
-    const runnersUp = ranked.filter(r => r.rank === 2);
+    const winners = ranks.filter(r => r.rank === 1);
+    const runnersUp = ranks.filter(r => r.rank === 2);
     if (winners.length !== 1 || runnersUp.length !== 1) continue;
     const [winner, runnerUp] = [winners[0].player, runnersUp[0].player];
 
     const margin = Math.abs(winner.totalScore - runnerUp.totalScore);
     if (!biggestMargin || margin > biggestMargin.value) {
-      biggestMargin = { value: margin, playerNames: [displayNameFor(winner, leagueMembers)], context: game.name };
+      biggestMargin = { value: margin, playerNames: [displayNameFor(winner, leagueMembers)], context: game.name, gameId: game.id };
     }
 
     const pair = [winner, runnerUp].sort((a, b) => keyFor(a).localeCompare(keyFor(b)));
@@ -103,6 +142,14 @@ export function computeLeagueStats(
     }
   }
 
+  // Ties go to everyone sharing the top count.
+  const mostOf = (counts: Record<string, number>, minimum: number, context: string): LeagueRecord | null => {
+    const top = Math.max(0, ...Object.values(counts));
+    if (top < minimum) return null;
+    const keys = Object.keys(counts).filter(k => counts[k] === top);
+    return { value: top, playerNames: keys.map(k => names[k] ?? k), context };
+  };
+
   return {
     gamesPlayed: completedGames.length,
     seasonsPlayed: seasons.filter(s => computeSeasonStatus(s.start_date, s.end_date) !== 'upcoming').length,
@@ -115,5 +162,10 @@ export function computeLeagueStats(
     biggestMargin,
     mostWinsInSeason,
     topRivalry,
+    bestRound,
+    lowestWinningScore,
+    longestWinStreak,
+    mostGamesPlayed: mostOf(gamesPlayed, 2, 'league games'),
+    mostTitles: mostOf(seasonTitles, 1, 'seasons won'),
   };
 }

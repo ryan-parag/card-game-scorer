@@ -131,10 +131,25 @@ describe('computeLeagueStats', () => {
       makeGame([makePlayer('c', 1), makePlayer('b', 500)], { name: 'G3', ranking: 'low-wins' }),
     ];
     const stats = computeLeagueStats(games, [makeSeason('s1', '2021-01-01', { name: 'Spring' })], []);
-    expect(stats.highestScore).toEqual({ value: 90, playerNames: ['a'], context: 'G2' });
-    expect(stats.biggestMargin).toEqual({ value: 499, playerNames: ['c'], context: 'G3' });
+    expect(stats.highestScore).toMatchObject({ value: 90, playerNames: ['a'], context: 'G2' });
+    expect(stats.biggestMargin).toMatchObject({ value: 499, playerNames: ['c'], context: 'G3' });
     expect(stats.mostWinsInSeason).toEqual({ value: 2, playerNames: ['a'], context: 'Spring' });
     expect(stats.topRivalry).toEqual({ value: 2, playerNames: ['a', 'b'], context: '1st & 2nd finishes' });
+  });
+
+  it('finds rounds, streaks, low wins, games played and titles', () => {
+    const withRounds = (id: string, rounds: number[]) => ({ ...makePlayer(id, rounds.reduce((x, y) => x + y, 0)), roundScores: rounds });
+    const games = [
+      makeGame([withRounds('a', [10, 45]), withRounds('b', [20, 20])], { id: 'g1', updatedAt: '2026-01-01' }),
+      makeGame([withRounds('a', [30, 30]), withRounds('b', [5, 5])], { id: 'g2', updatedAt: '2026-01-02' }),
+      makeGame([withRounds('a', [9, 9]), withRounds('b', [2, 2])], { id: 'g3', updatedAt: '2026-01-03', name: 'Hearts', ranking: 'low-wins' }),
+    ];
+    const stats = computeLeagueStats(games, [], [], { b: 2, a: 1 });
+    expect(stats.bestRound).toMatchObject({ value: 45, playerNames: ['a'], gameId: 'g1' });
+    expect(stats.longestWinStreak).toMatchObject({ value: 2, playerNames: ['a'], gameId: 'g2' });
+    expect(stats.lowestWinningScore).toMatchObject({ value: 4, playerNames: ['b'], context: 'Hearts', gameId: 'g3' });
+    expect(stats.mostGamesPlayed).toMatchObject({ value: 3, playerNames: ['a', 'b'] });
+    expect(stats.mostTitles).toMatchObject({ value: 2, playerNames: ['b'] });
   });
 
   it('skips margin and rivalry for games without an outright winner', () => {

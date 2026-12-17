@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Game, Player } from '../types/game';
-import { computeAchievements, computePlayerRecords } from './achievements';
+import { computeAchievements, computePlayerRecords, hasBackToBackTitles } from './achievements';
 
 const player = (id: string, roundScores: number[]): Player => ({
   id, name: id, color: '', avatar: '', roundScores, totalScore: roundScores.reduce((a, b) => a + b, 0),
@@ -14,7 +14,7 @@ const game = (players: Player[], overrides: Partial<Game> = {}): Game => ({
 });
 
 const unlocked = (games: Game[], seasonTitles = 0) =>
-  computeAchievements(games, 'me', seasonTitles).filter(a => a.unlocked).map(a => a.id);
+  computeAchievements(games, 'me', { seasonTitles }).filter(a => a.unlocked).map(a => a.id);
 
 describe('computePlayerRecords', () => {
   it('finds bests across games and links to where they were set', () => {
@@ -63,5 +63,61 @@ describe('computeAchievements', () => {
       rounds: [{ roundNumber: 1, scores: { me: 26, x: 0 }, completed: true, adjustments: { me: 'shot-moon', x: 'moon-penalty' } }],
     });
     expect(unlocked([moon], 1)).toEqual(expect.arrayContaining(['moonshot', 'champion']));
+  });
+
+  it('spots wins from behind in the last round', () => {
+    expect(unlocked([game([player('me', [0, 0, 30]), player('x', [10, 10, 0])])])).toContain('buzzer-beater');
+    // Already level going into the last round isn't behind.
+    expect(unlocked([game([player('me', [10, 10, 5]), player('x', [10, 10, 0])])])).not.toContain('buzzer-beater');
+  });
+
+  it('spots leading after every round', () => {
+    expect(unlocked([game([player('me', [10, 10, 10]), player('x', [5, 5, 5])])])).toContain('never-behind');
+    expect(unlocked([game([player('me', [0, 30, 10]), player('x', [5, 5, 5])])])).not.toContain('never-behind');
+  });
+
+  it('counts games against the same opponent', () => {
+    const games = Array.from({ length: 10 }, () => game([player('me', [1]), player('x', [2])]));
+    expect(unlocked(games)).toContain('rivalry');
+    const rivalry = computeAchievements(games.slice(0, 4), 'me').find(a => a.id === 'rivalry');
+    expect(rivalry?.progress).toEqual({ current: 4, target: 10 });
+  });
+
+  it('counts games kept score for and back-to-back titles', () => {
+    expect(computeAchievements([], 'me', { gamesScorekept: 25, backToBackTitles: true })
+      .filter(a => a.unlocked).map(a => a.id)).toEqual(['scorekeeper', 'dynasty']);
+  });
+});
+
+describe('achievement links', () => {
+  it('points at the game where each achievement was first earned', () => {
+    const loss = game([player('me', [1]), player('x', [9])], { name: 'Loss' });
+    const firstWin = game([player('me', [11]), player('x', [10])], { name: 'First' });
+    const laterWin = game([player('me', [11]), player('x', [10])], { name: 'Later' });
+    const byId = Object.fromEntries(computeAchievements([laterWin, loss, firstWin], 'me').map(a => [a.id, a]));
+    expect(byId['first-win'].unlockedIn).toMatchObject({ gameId: firstWin.id, gameName: 'First' });
+    expect(byId['photo-finish'].unlockedIn?.gameId).toBe(firstWin.id);
+    expect(byId['regular'].unlockedIn).toBeUndefined();
+  });
+
+  it('links counting achievements to the game that reached the target', () => {
+    const games = Array.from({ length: 12 }, () => game([player('me', [1]), player('x', [2])]));
+    const regular = computeAchievements(games, 'me').find(a => a.id === 'regular');
+    expect(regular?.unlockedIn?.gameId).toBe(games[9].id);
+  });
+});
+
+describe('hasBackToBackTitles', () => {
+  const seasons = [
+    { id: 's1', league_id: 'L', start_date: '2026-01-01' },
+    { id: 's3', league_id: 'L', start_date: '2026-07-01' },
+    { id: 's2', league_id: 'L', start_date: '2026-04-01' },
+    { id: 'o1', league_id: 'M', start_date: '2026-05-01' },
+  ];
+
+  it('needs consecutive seasons in the same league', () => {
+    expect(hasBackToBackTitles(['s2', 's3'], seasons)).toBe(true);
+    expect(hasBackToBackTitles(['s1', 's3'], seasons)).toBe(false);
+    expect(hasBackToBackTitles(['s3', 'o1'], seasons)).toBe(false);
   });
 });
